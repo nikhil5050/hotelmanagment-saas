@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Pencil, Plus, Users } from "lucide-react";
+import { ArrowRight, PackageCheck, Pencil, Plus, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import OrderPanel from "@/features/orders/order-panel";
@@ -22,6 +22,7 @@ export default function Tables() {
   const q = useQuery({ queryKey: ["tables"], queryFn: () => api<TableRow[]>("/tables"), refetchInterval: 15_000 });
   const [open, setOpen] = useState<TableRow | null>(null);
   const [edit, setEdit] = useState<any>(null);
+  const [parcel, setParcel] = useState(false);
   const [filter, setFilter] = useState<"all" | Status>("all");
   const save = useMutation({
     mutationFn: (t: any) => t.id ? api(`/tables/${t.id}`, { method: "PUT", body: { table_number: t.table_number, capacity: Number(t.capacity) } }) : api("/tables", { body: { table_number: t.table_number, capacity: Number(t.capacity) } }),
@@ -40,7 +41,7 @@ export default function Tables() {
 
   return (
     <>
-      <PageHeader title="Tables" description="Tap a table to take or review an order" actions={<Button onClick={() => setEdit({ table_number: "", capacity: 4 })}><Plus className="h-4 w-4" />Add table</Button>} />
+      <PageHeader title="Tables" description="Tap a table to take or review an order" actions={<><Button onClick={() => setParcel(true)}><PackageCheck className="h-4 w-4" />Quick parcel</Button><Button variant="secondary" onClick={() => setEdit({ table_number: "", capacity: 4 })}><Plus className="h-4 w-4" />Add table</Button></>} />
 
       <div className="mb-5 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Filter tables by status">
         {tabs.map((t) => (
@@ -77,6 +78,7 @@ export default function Tables() {
             </div>); })}
         </div>}
       {open && <OrderPanel table={open} onClose={() => setOpen(null)} />}
+      {parcel && <OrderPanel table={null} onClose={() => setParcel(false)} />}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit table" : "Add table"}>
         {edit && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>
           <Field label="Table number / name"><Input required maxLength={20} value={edit.table_number} onChange={(e) => setEdit({ ...edit, table_number: e.target.value })} /></Field>

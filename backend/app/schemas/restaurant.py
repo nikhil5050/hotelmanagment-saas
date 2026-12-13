@@ -46,6 +46,7 @@ class SettingsOut(ORM):
     max_discount_percent: Decimal
     receipt_footer: str | None
     show_logo_on_receipt: bool
+    parcel_packing_charge: Decimal
 
 
 class SettingsUpdate(BaseModel):
@@ -58,6 +59,7 @@ class SettingsUpdate(BaseModel):
     max_discount_percent: Decimal | None = Field(default=None, ge=0, le=100)
     receipt_footer: str | None = Field(default=None, max_length=300)
     show_logo_on_receipt: bool | None = None
+    parcel_packing_charge: Decimal | None = Field(default=None, ge=0, le=10000)
 
     @field_validator("timezone")
     @classmethod

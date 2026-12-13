@@ -76,6 +76,7 @@ class RestaurantSettings(IdMixin, TimestampMixin, Base):
     max_discount_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("100.00"))
     receipt_footer: Mapped[str | None] = mapped_column(String(300), default="Thank you! Visit again.")
     show_logo_on_receipt: Mapped[bool] = mapped_column(Boolean, default=True)
+    parcel_packing_charge: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"), server_default="0")  # added to every parcel order
     restaurant: Mapped[Restaurant] = relationship(back_populates="settings")
 
 
@@ -153,6 +154,7 @@ class Order(IdMixin, TimestampMixin, Base):
     order_type: Mapped[str] = mapped_column(String(20), default="dine_in", server_default="dine_in")  # dine_in | parcel
     customer_name: Mapped[str | None] = mapped_column(String(100))
     customer_phone: Mapped[str | None] = mapped_column(String(20))
+    token_number: Mapped[int | None] = mapped_column(Integer)  # parcel pickup token, restarts every day
     order_number: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="running")
     subtotal: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"))
@@ -164,6 +166,23 @@ class Order(IdMixin, TimestampMixin, Base):
     @property
     def table_number(self) -> str:
         return self.table.table_number if self.table else "Parcel"
+
+    @property
+    def bill_place(self) -> str:
+        """What the bill prints in the table slot: the table number, or 'Parcel P-12'."""
+        return f"Parcel {self.token}" if self.token else self.table_number
+
+    @property
+    def token(self) -> str | None:
+        return f"P-{self.token_number}" if self.token_number else None
+
+    @property
+    def kitchen_stage(self) -> str:
+        """new | preparing | ready (food waiting to be handed over) | done (nothing left in the kitchen)."""
+        states = {i.kitchen_status for i in self.items if not i.is_cancelled and i.kitchen_status != "served"}
+        if not states:
+            return "done"
+        return "new" if "pending" in states else "preparing" if "preparing" in states else "ready"
 
     @property
     def item_count(self) -> int:

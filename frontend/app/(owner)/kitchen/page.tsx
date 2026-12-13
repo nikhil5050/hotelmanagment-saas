@@ -67,7 +67,7 @@ export default function Kitchen() {
                       <div className="p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-lg font-bold leading-tight">{parcel ? <><PackageCheck className="h-5 w-5 shrink-0 text-violet-600" />Parcel</> : <>Table {t.table_number}</>}</div>
+                            <div className="flex items-center gap-1.5 text-lg font-bold leading-tight">{parcel ? <><PackageCheck className="h-5 w-5 shrink-0 text-violet-600" />Parcel {t.token}</> : <>Table {t.table_number}</>}</div>
                             <div className="truncate text-xs text-slate-500">Order #{t.order_number}{parcel && t.customer_name ? ` · ${t.customer_name}` : ""}</div>
                           </div>
                           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", a.late ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600")}>{a.text}</span>

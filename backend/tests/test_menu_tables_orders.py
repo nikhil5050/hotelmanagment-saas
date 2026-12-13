@@ -154,3 +154,28 @@ def test_parcel_orders_need_no_table_and_flow_through_kitchen_and_billing(client
     assert pid not in {x["order_id"] for x in client.get("/api/v1/kitchen/tickets", headers=h).json()}
     assert len(client.get("/api/v1/orders?order_type=parcel&active_only=true", headers=h).json()["items"]) == 1
     assert client.get("/api/v1/reports/dashboard", headers=h).status_code == 200
+
+
+def test_parcel_token_and_packing_charge(client, owner_a):
+    h = owner_a
+    _, prod = make_menu(client, h, price="100.00")
+    mk = lambda: client.post("/api/v1/orders", json={"order_type": "parcel", "items": [items(prod)]}, headers=h).json()
+    a, b = mk(), mk()
+    assert (a["token"], b["token"]) == ("P-1", "P-2")
+    assert a["subtotal"] == "100.00" and a["kitchen_stage"] == "new"  # no packing charge configured
+
+    r = client.put("/api/v1/restaurant/settings", json={"parcel_packing_charge": "10"}, headers=h)
+    assert r.status_code == 200 and float(r.json()["parcel_packing_charge"]) == 10
+    c = mk()
+    assert c["token"] == "P-3" and c["subtotal"] == "110.00"
+    assert [i["product_name"] for i in c["items"]] == ["Paneer", "Packing charge"]
+    # packing is not a kitchen item
+    ticket = next(t for t in client.get("/api/v1/kitchen/tickets", headers=h).json() if t["order_id"] == c["id"])
+    assert [i["product_name"] for i in ticket["items"]] == ["Paneer"] and ticket["token"] == "P-3"
+    # dine-in orders never get a token or packing charge
+    tb = make_table(client, h)
+    d = client.post("/api/v1/orders", json={"table_id": tb["id"], "items": [items(prod)]}, headers=h).json()
+    assert d["token"] is None and d["subtotal"] == "100.00"
+
+    client.post(f"/api/v1/kitchen/orders/{c['id']}/status", json={"status": "ready"}, headers=h)
+    assert client.get(f"/api/v1/orders/{c['id']}", headers=h).json()["kitchen_stage"] == "ready"

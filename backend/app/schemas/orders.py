@@ -40,6 +40,8 @@ class OrderOut(ORM):
     order_type: str
     customer_name: str | None
     customer_phone: str | None
+    token: str | None
+    kitchen_stage: str
     status: str
     subtotal: Money
     created_at: datetime
@@ -53,6 +55,8 @@ class OrderSummary(ORM):
     table_number: str
     order_type: str
     customer_name: str | None
+    token: str | None
+    kitchen_stage: str
     status: str
     subtotal: Money
     item_count: int

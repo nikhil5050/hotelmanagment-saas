@@ -44,7 +44,7 @@ export default function OrderPanel({ table, orderId: initialOrderId, onClose }: 
   const err = (e: any) => toast.error(e.message);
   const payload = () => Object.values(draft).map((d) => ({ product_id: d.product.id, quantity: d.quantity, notes: d.notes || null }));
 
-  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: table ? { table_id: table.id, items: payload() } : { order_type: "parcel", customer_name: cust.name.trim() || null, customer_phone: cust.phone.trim() || null, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(`Order #${o.order_number} started`); }, onError: err });
+  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: table ? { table_id: table.id, items: payload() } : { order_type: "parcel", customer_name: cust.name.trim() || null, customer_phone: cust.phone.trim() || null, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(o.token ? `Parcel ${o.token} sent to kitchen` : `Order #${o.order_number} started`); }, onError: err });
   const add = useMutation({ mutationFn: () => api<Order>(`/orders/${orderId}/items`, { body: { items: payload() } }), onSuccess: () => { setDraft({}); refresh(); toast.success("Items added"); }, onError: err });
   const upd = useMutation({ mutationFn: (v: { id: string; quantity: number }) => api(`/orders/${orderId}/items/${v.id}`, { method: "PATCH", body: { quantity: v.quantity } }), onSuccess: refresh, onError: err });
   const rem = useMutation({ mutationFn: (id: string) => api(`/orders/${orderId}/items/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: err });
@@ -69,7 +69,7 @@ export default function OrderPanel({ table, orderId: initialOrderId, onClose }: 
 
   return (
     <>
-      <Modal open onClose={onClose} full title={`${table ? `Table ${table.table_number}` : "Parcel"}${order.data ? ` · Order #${order.data.order_number}` : " · New order"}`}>
+      <Modal open onClose={onClose} full title={`${table ? `Table ${table.table_number}` : `Parcel${order.data?.token ? ` ${order.data.token}` : ""}`}${order.data ? ` · Order #${order.data.order_number}` : " · New order"}`}>
         <div className="flex h-full min-h-0 flex-col md:grid md:grid-cols-5 md:grid-rows-[minmax(0,1fr)]">
           {/* phone: switch between menu and order */}
           <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50 p-1.5 md:hidden" role="tablist">

@@ -1,4 +1,6 @@
 import uuid
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from sqlalchemy import select, func
@@ -61,6 +63,18 @@ def _snapshot_item(db: Session, t: Tenant, order: Order, item_in) -> None:
         ))
 
 
+def _next_token(db: Session, t: Tenant) -> int:
+    """Parcel token 1,2,3… restarting each local day. Caller holds the restaurant row lock, so no duplicates."""
+    try:
+        tz = ZoneInfo(t.settings.timezone)
+    except Exception:
+        tz = ZoneInfo("UTC")
+    local_midnight = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
+    last = db.scalar(select(func.max(Order.token_number)).where(
+        Order.restaurant_id == t.id, Order.order_type == OrderType.parcel.value, Order.created_at >= local_midnight.astimezone(timezone.utc)))
+    return (last or 0) + 1
+
+
 def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "dine_in", customer_name: str | None = None, customer_phone: str | None = None) -> Order:
     table = None
     if order_type == OrderType.parcel.value:
@@ -76,10 +90,17 @@ def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "din
     order = Order(restaurant_id=t.id, table_id=table.id if table else None, order_type=order_type, order_number=r.next_order_no, status=OrderStatus.running.value, created_by=t.user.id,
                   customer_name=(customer_name or '').strip() or None, customer_phone=(customer_phone or '').strip() or None)
     r.next_order_no += 1
+    if order_type == OrderType.parcel.value:
+        order.token_number = _next_token(db, t)
     order.table = table
     db.add(order)
     for it in items:
         _snapshot_item(db, t, order, it)
+    packing = t.settings.parcel_packing_charge
+    if order_type == OrderType.parcel.value and packing and packing > 0:
+        # a normal line so billing, GST and receipts need no special case; never shown in the kitchen
+        order.items.append(OrderItem(restaurant_id=t.id, product_id=None, product_name="Packing charge", unit_price=packing,
+                                     gst_rate=t.settings.default_gst_rate, quantity=1, kitchen_status="served"))
     db.flush()
     recompute_subtotal(order)
     audit.log_action(db, "order.created", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id,

@@ -25,7 +25,7 @@ def _bill_out(b: Bill, t: Tenant) -> BillOut:
 def preview(data: BillPreviewIn, t: Tenant = Depends(get_tenant), db: Session = Depends(get_db)):
     order, c = billing_service.preview(db, t, data.order_id, data.discount)
     return BillPreviewOut(
-        order_id=order.id, order_number=order.order_number, table_number=order.table_number,
+        order_id=order.id, order_number=order.order_number, table_number=order.bill_place,
         items=[BillLine(product_name=l.name, quantity=l.quantity, unit_price=l.unit_price, line_total=l.line_total, discount_amount=l.discount_amount,
                         taxable_amount=l.taxable_amount, gst_rate=l.gst_rate, cgst=l.cgst, sgst=l.sgst, igst=l.igst, notes=l.notes) for l in c.lines],
         subtotal=c.subtotal, discount_amount=c.discount_amount, taxable_amount=c.taxable_amount, cgst=c.cgst, sgst=c.sgst, igst=c.igst,

@@ -35,6 +35,7 @@ class KitchenTicket(BaseModel):
     table_number: str
     order_type: str
     customer_name: str | None
+    token: str | None
     created_at: datetime
     stage: str  # new | preparing | ready - the ticket's column on the board
     items: list[KitchenItem]
@@ -67,7 +68,7 @@ def tickets(t: Tenant = Depends(get_tenant), db: Session = Depends(get_db)):
         todo = [i for i in o.items if not i.is_cancelled and i.kitchen_status != "served"]
         if todo:
             out.append(KitchenTicket(order_id=o.id, order_number=o.order_number, table_number=o.table_number, order_type=o.order_type,
-                                     customer_name=o.customer_name, created_at=o.created_at, stage=_stage(todo), items=todo))
+                                     customer_name=o.customer_name, token=o.token, created_at=o.created_at, stage=_stage(todo), items=todo))
     return out
 
 
