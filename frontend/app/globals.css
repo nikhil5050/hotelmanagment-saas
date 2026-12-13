@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand-50: #f0fdfa;
+  --color-brand-100: #ccfbf1;
+  --color-brand-500: #14b8a6;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+body { background: #f8fafc; color: #0f172a; }
+button:not(:disabled), [role="button"] { cursor: pointer; }
+
+/* ---------- 80mm thermal receipt ---------- */
+.receipt { width: 72mm; margin: 0 auto; background: #fff; color: #000; font-family: "Courier New", monospace; font-size: 12px; line-height: 1.35; padding: 3mm; }
+.receipt hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+.receipt .row { display: flex; justify-content: space-between; gap: 6px; }
+.receipt .center { text-align: center; }
+.receipt .bold { font-weight: 700; }
+@media print {
+  @page { size: 80mm auto; margin: 0; }
+  html, body { background: #fff !important; margin: 0; padding: 0; }
+  .no-print { display: none !important; }
+  .receipt { width: 80mm; padding: 2mm 4mm; box-shadow: none !important; }
+}

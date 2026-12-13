@@ -1,0 +1,19 @@
+"use client";
+import { BarChart3, CreditCard, FolderTree, LayoutDashboard, Receipt, Settings, ShoppingBag, Soup, Table2 } from "lucide-react";
+import AppShell from "@/components/app-shell";
+
+const nav = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/tables", label: "Tables", icon: Table2 },
+  { href: "/orders", label: "Orders", icon: ShoppingBag },
+  { href: "/categories", label: "Categories", icon: FolderTree },
+  { href: "/products", label: "Products", icon: Soup },
+  { href: "/bills", label: "Bills", icon: Receipt },
+  { href: "/reports", label: "Reports", icon: BarChart3 },
+  { href: "/subscription", label: "Subscription", icon: CreditCard },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
+
+export default function OwnerLayout({ children }: { children: React.ReactNode }) {
+  return <AppShell aud="owner" nav={nav} loginPath="/login" brand="TableTurn">{children}</AppShell>;
+}
