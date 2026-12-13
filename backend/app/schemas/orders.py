@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.common import ORM, Money
 
@@ -28,13 +29,17 @@ class OrderItemOut(ORM):
     notes: str | None
     line_total: Money
     is_cancelled: bool
+    kitchen_status: str
 
 
 class OrderOut(ORM):
     id: uuid.UUID
     order_number: int
-    table_id: uuid.UUID
+    table_id: uuid.UUID | None
     table_number: str
+    order_type: str
+    customer_name: str | None
+    customer_phone: str | None
     status: str
     subtotal: Money
     created_at: datetime
@@ -46,6 +51,8 @@ class OrderSummary(ORM):
     id: uuid.UUID
     order_number: int
     table_number: str
+    order_type: str
+    customer_name: str | None
     status: str
     subtotal: Money
     item_count: int
@@ -70,8 +77,17 @@ class ItemIn(BaseModel):
 
 
 class OrderCreate(BaseModel):
-    table_id: uuid.UUID
+    table_id: uuid.UUID | None = None  # required for dine_in, ignored for parcel
+    order_type: Literal["dine_in", "parcel"] = "dine_in"
+    customer_name: str | None = Field(default=None, max_length=100)
+    customer_phone: str | None = Field(default=None, max_length=20)
     items: list[ItemIn] = Field(min_length=1, max_length=100)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.order_type == "dine_in" and self.table_id is None:
+            raise ValueError("table_id is required for dine-in orders")
+        return self
 
 
 class AddItems(BaseModel):

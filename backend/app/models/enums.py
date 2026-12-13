@@ -20,6 +20,18 @@ class OrderStatus(StrEnum):
 ACTIVE_ORDER_STATUSES = (OrderStatus.running.value, OrderStatus.bill_pending.value)
 
 
+class OrderType(StrEnum):
+    dine_in = "dine_in"
+    parcel = "parcel"
+
+
+class KitchenStatus(StrEnum):
+    pending = "pending"
+    preparing = "preparing"
+    ready = "ready"
+    served = "served"
+
+
 class TableStatus(StrEnum):
     available = "available"
     occupied = "occupied"

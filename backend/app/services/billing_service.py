@@ -64,7 +64,7 @@ def finalize(db: Session, t: Tenant, data) -> tuple[Bill, bool]:
     r = db.scalar(select(Restaurant).where(Restaurant.id == t.id).with_for_update())
     bill = Bill(
         restaurant_id=t.id, order_id=order.id, bill_number=r.next_bill_no, idempotency_key=data.idempotency_key,
-        order_number=order.order_number, table_number=order.table.table_number, status=BillStatus.final.value,
+        order_number=order.order_number, table_number=order.table_number, status=BillStatus.final.value,
         subtotal=calc.subtotal, discount_type=data.discount.type.value, discount_value=data.discount.value,
         discount_amount=calc.discount_amount, taxable_amount=calc.taxable_amount, cgst=calc.cgst, sgst=calc.sgst,
         igst=calc.igst, total_tax=calc.total_tax, grand_total=calc.grand_total, gst_enabled=t.settings.gst_enabled,

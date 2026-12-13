@@ -9,7 +9,7 @@ from app.core.errors import bad_request, conflict, not_found
 from app.core.security import utcnow
 from app.dependencies.auth import Tenant
 from app.models import Order, OrderItem, Product, Restaurant, RestaurantTable
-from app.models.enums import ACTIVE_ORDER_STATUSES, OrderStatus
+from app.models.enums import ACTIVE_ORDER_STATUSES, OrderStatus, OrderType
 from app.services import audit
 
 ZERO = Decimal("0.00")
@@ -51,7 +51,7 @@ def _snapshot_item(db: Session, t: Tenant, order: Order, item_in) -> None:
     if not p.is_available:
         raise bad_request(f"'{p.name}' is currently unavailable", "product_unavailable")
     rate = p.gst_rate if p.gst_rate is not None else t.settings.default_gst_rate
-    existing = next((i for i in order.items if not i.is_cancelled and i.product_id == p.id and i.unit_price == p.price and (i.notes or None) == (item_in.notes or None)), None)
+    existing = next((i for i in order.items if not i.is_cancelled and i.product_id == p.id and i.unit_price == p.price and i.kitchen_status == "pending" and (i.notes or None) == (item_in.notes or None)), None)
     if existing:
         existing.quantity += item_in.quantity
     else:
@@ -61,15 +61,20 @@ def _snapshot_item(db: Session, t: Tenant, order: Order, item_in) -> None:
         ))
 
 
-def create_order(db: Session, t: Tenant, table_id, items) -> Order:
-    table = get_table(db, t.id, table_id)
-    if not table.is_active:
-        raise bad_request("Table is inactive")
-    if active_order_for_table(db, t.id, table.id):
-        raise conflict("This table already has an active order. Add items to it instead.", "table_occupied")
+def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "dine_in", customer_name: str | None = None, customer_phone: str | None = None) -> Order:
+    table = None
+    if order_type == OrderType.parcel.value:
+        table_id = None  # parcels have no table, so any number can be open at once
+    else:
+        table = get_table(db, t.id, table_id)
+        if not table.is_active:
+            raise bad_request("Table is inactive")
+        if active_order_for_table(db, t.id, table.id):
+            raise conflict("This table already has an active order. Add items to it instead.", "table_occupied")
     # lock the restaurant row so order numbers are gap-free and unique under concurrency
     r = db.scalar(select(Restaurant).where(Restaurant.id == t.id).with_for_update())
-    order = Order(restaurant_id=t.id, table_id=table.id, order_number=r.next_order_no, status=OrderStatus.running.value, created_by=t.user.id)
+    order = Order(restaurant_id=t.id, table_id=table.id if table else None, order_type=order_type, order_number=r.next_order_no, status=OrderStatus.running.value, created_by=t.user.id,
+                  customer_name=(customer_name or '').strip() or None, customer_phone=(customer_phone or '').strip() or None)
     r.next_order_no += 1
     order.table = table
     db.add(order)
@@ -78,7 +83,7 @@ def create_order(db: Session, t: Tenant, table_id, items) -> Order:
     db.flush()
     recompute_subtotal(order)
     audit.log_action(db, "order.created", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id,
-                     details={"order_number": order.order_number, "table": table.table_number})
+                     details={"order_number": order.order_number, "table": order.table_number, "type": order_type})
     try:
         db.flush()
     except IntegrityError:  # the partial unique index caught a concurrent create

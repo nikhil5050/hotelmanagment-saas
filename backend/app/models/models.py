@@ -149,18 +149,21 @@ class Order(IdMixin, TimestampMixin, Base):
         Index("ix_orders_restaurant_created", "restaurant_id", "created_at"),
     )
     restaurant_id: Mapped[uuid.UUID] = fk("restaurants.id", ondelete="CASCADE")
-    table_id: Mapped[uuid.UUID] = fk("restaurant_tables.id")
+    table_id: Mapped[uuid.UUID | None] = fk("restaurant_tables.id")  # NULL for parcel / takeaway orders
+    order_type: Mapped[str] = mapped_column(String(20), default="dine_in", server_default="dine_in")  # dine_in | parcel
+    customer_name: Mapped[str | None] = mapped_column(String(100))
+    customer_phone: Mapped[str | None] = mapped_column(String(20))
     order_number: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="running")
     subtotal: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"))
     created_by: Mapped[uuid.UUID | None] = fk("users.id")
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     items: Mapped[list["OrderItem"]] = relationship(back_populates="order", order_by="OrderItem.created_at")
-    table: Mapped[RestaurantTable] = relationship()
+    table: Mapped[RestaurantTable | None] = relationship()
 
     @property
     def table_number(self) -> str:
-        return self.table.table_number
+        return self.table.table_number if self.table else "Parcel"
 
     @property
     def item_count(self) -> int:
@@ -180,6 +183,8 @@ class OrderItem(IdMixin, TimestampMixin, Base):
     quantity: Mapped[int] = mapped_column(Integer)
     notes: Mapped[str | None] = mapped_column(String(300))
     is_cancelled: Mapped[bool] = mapped_column(Boolean, default=False)  # kept for the audit trail
+    # kitchen workflow: pending -> preparing -> ready -> served
+    kitchen_status: Mapped[str] = mapped_column(String(20), default="pending", server_default="pending")
     order: Mapped[Order] = relationship(back_populates="items")
 
     @property

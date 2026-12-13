@@ -1,11 +1,12 @@
 "use client";
-import { BarChart3, CreditCard, FolderTree, LayoutDashboard, Receipt, Settings, ShoppingBag, Soup, Table2 } from "lucide-react";
+import { BarChart3, ChefHat, CreditCard, FolderTree, LayoutDashboard, Receipt, Settings, ShoppingBag, Soup, Table2 } from "lucide-react";
 import AppShell from "@/components/app-shell";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/tables", label: "Tables", icon: Table2 },
   { href: "/orders", label: "Orders", icon: ShoppingBag },
+  { href: "/kitchen", label: "Kitchen", icon: ChefHat },
   { href: "/categories", label: "Categories", icon: FolderTree },
   { href: "/products", label: "Products", icon: Soup },
   { href: "/bills", label: "Bills", icon: Receipt },

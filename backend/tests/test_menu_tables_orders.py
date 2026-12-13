@@ -115,3 +115,42 @@ def test_cancel_order_frees_table_and_completed_cannot_be_forced(client, owner_a
     assert client.patch(f"{API}/orders/{o['id']}/status", headers=owner_a, json={"status": "cancelled", "reason": "walked out"}).json()["status"] == "cancelled"
     assert client.get(f"{API}/tables", headers=owner_a).json()[0]["status"] == "available"
     assert client.post(f"{API}/orders", headers=owner_a, json={"table_id": t["id"], "items": [items(p)]}).status_code == 201
+
+
+def test_parcel_orders_need_no_table_and_flow_through_kitchen_and_billing(client, owner_a):
+    h = owner_a
+    _, prod = make_menu(client, h)
+    table = make_table(client, h)
+    body = {"order_type": "parcel", "customer_name": "Ravi", "customer_phone": "9999999999", "items": [items(prod, 2)]}
+    p1 = client.post("/api/v1/orders", json=body, headers=h)
+    p2 = client.post("/api/v1/orders", json=body, headers=h)  # several parcels can be open together
+    assert p1.status_code == 201 and p2.status_code == 201, p1.text
+    assert p1.json()["table_number"] == "Parcel" and p1.json()["customer_name"] == "Ravi"
+    assert client.get("/api/v1/tables", headers=h).json()[0]["status"] == "available"
+    # dine-in still needs a table
+    assert client.post("/api/v1/orders", json={"items": [items(prod)]}, headers=h).status_code == 422
+    dine = client.post("/api/v1/orders", json={"table_id": table["id"], "items": [items(prod)]}, headers=h).json()
+
+    tk = client.get("/api/v1/kitchen/tickets", headers=h).json()
+    assert len(tk) == 3 and all(x["stage"] == "new" for x in tk)
+    assert {x["table_number"] for x in tk} == {"Parcel", "1"}
+
+    oid = dine["id"]
+    assert client.post(f"/api/v1/kitchen/orders/{oid}/status", json={"status": "preparing"}, headers=h).status_code == 200
+    stage = {x["order_id"]: x["stage"] for x in client.get("/api/v1/kitchen/tickets", headers=h).json()}
+    assert stage[oid] == "preparing"
+
+    # more food added after cooking started becomes a NEW line (not merged into the cooking one)
+    client.post(f"/api/v1/orders/{oid}/items", json={"items": [items(prod)]}, headers=h)
+    order = client.get(f"/api/v1/orders/{oid}", headers=h).json()
+    assert sorted(i["kitchen_status"] for i in order["items"]) == ["pending", "preparing"]
+
+    client.post(f"/api/v1/kitchen/orders/{oid}/status", json={"status": "served"}, headers=h)
+    assert oid not in {x["order_id"] for x in client.get("/api/v1/kitchen/tickets", headers=h).json()}
+
+    # cancelling removes the ticket from the board
+    pid = p1.json()["id"]
+    client.patch(f"/api/v1/orders/{pid}/status", json={"status": "cancelled"}, headers=h)
+    assert pid not in {x["order_id"] for x in client.get("/api/v1/kitchen/tickets", headers=h).json()}
+    assert len(client.get("/api/v1/orders?order_type=parcel&active_only=true", headers=h).json()["items"]) == 1
+    assert client.get("/api/v1/reports/dashboard", headers=h).status_code == 200

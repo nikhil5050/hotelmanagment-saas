@@ -17,13 +17,15 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 @router.get("", response_model=Page[OrderSummary])
 def list_orders(
-    status: str | None = None, active_only: bool = False,
+    status: str | None = None, active_only: bool = False, order_type: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100),
     t: Tenant = Depends(get_tenant), db: Session = Depends(get_db),
 ):
     cond = [Order.restaurant_id == t.id]
     if status:
         cond.append(Order.status == status)
+    if order_type:
+        cond.append(Order.order_type == order_type)
     if active_only:
         cond.append(Order.status.in_(("running", "bill_pending")))
     total = db.scalar(select(func.count()).select_from(Order).where(*cond)) or 0
@@ -33,7 +35,7 @@ def list_orders(
 
 @router.post("", response_model=OrderOut, status_code=201)
 def create_order(data: OrderCreate, t: Tenant = Depends(require_active_subscription), db: Session = Depends(get_db)):
-    order = order_service.create_order(db, t, data.table_id, data.items)
+    order = order_service.create_order(db, t, data.table_id, data.items, data.order_type, data.customer_name, data.customer_phone)
     db.commit()
     return order_service.get_order(db, t.id, order.id)
 

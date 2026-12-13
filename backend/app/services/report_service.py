@@ -123,14 +123,14 @@ def dashboard(db: Session, t: Tenant, start: date, end: date) -> dict:
     rep = sales_report(db, t, start, end, top_n=5)
     s, e = utc_bounds(t.settings.timezone, start, end)
     orders_in_range = db.scalar(select(func.count()).select_from(Order).where(Order.restaurant_id == t.id, Order.created_at >= s, Order.created_at < e)) or 0
-    active = db.execute(select(Order.status, func.count()).where(Order.restaurant_id == t.id, Order.status.in_(ACTIVE_ORDER_STATUSES)).group_by(Order.status)).all()
+    active = db.execute(select(Order.status, func.count()).where(Order.restaurant_id == t.id, Order.order_type == "dine_in", Order.status.in_(ACTIVE_ORDER_STATUSES)).group_by(Order.status)).all()
     active_map = {k: v for k, v in active}
     total_tables = db.scalar(select(func.count()).select_from(RestaurantTable).where(RestaurantTable.restaurant_id == t.id, RestaurantTable.is_active.is_(True))) or 0
     occupied = active_map.get("running", 0)
     pending = active_map.get("bill_pending", 0)
     recent_bills = db.scalars(select(Bill).where(Bill.restaurant_id == t.id).order_by(Bill.created_at.desc()).limit(6)).all()
     recent_orders = db.execute(
-        select(Order, RestaurantTable.table_number).join(RestaurantTable, RestaurantTable.id == Order.table_id)
+        select(Order, func.coalesce(RestaurantTable.table_number, "Parcel")).outerjoin(RestaurantTable, RestaurantTable.id == Order.table_id)
         .where(Order.restaurant_id == t.id).order_by(Order.created_at.desc()).limit(6)
     ).all()
     return {

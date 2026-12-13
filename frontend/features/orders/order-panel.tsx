@@ -19,11 +19,16 @@ function Thumb({ src, name, className }: { src?: string | null; name: string; cl
     : <div className={cn("flex items-center justify-center bg-gradient-to-br from-brand-50 to-slate-100 text-brand-600/60", className)} aria-hidden><UtensilsCrossed className="h-1/3 w-1/3" /><span className="sr-only">{name}</span></div>;
 }
 
-export default function OrderPanel({ table, onClose }: { table: TableRow; onClose: () => void }) {
+const kitchenLabel: Record<string, string> = { pending: "Sent to kitchen", preparing: "Preparing", ready: "Ready", served: "Served" };
+const kitchenTone: Record<string, string> = { pending: "bg-slate-100 text-slate-600", preparing: "bg-amber-100 text-amber-800", ready: "bg-emerald-100 text-emerald-800", served: "bg-sky-100 text-sky-800" };
+
+/** `table` = dine-in order for that table. `table = null` = parcel (takeaway) order; pass `orderId` to reopen one. */
+export default function OrderPanel({ table, orderId: initialOrderId, onClose }: { table: TableRow | null; orderId?: string | null; onClose: () => void }) {
   const qc = useQueryClient();
   const me = useMe();
   const canWrite = me.data?.subscription_allows_write !== false;
-  const [orderId, setOrderId] = useState<string | null>(table.active_order_id);
+  const [orderId, setOrderId] = useState<string | null>(table ? table.active_order_id : initialOrderId ?? null);
+  const [cust, setCust] = useState({ name: "", phone: "" });
   const [draft, setDraft] = useState<Draft>({});
   const [cat, setCat] = useState<string>("");
   const [search, setSearch] = useState("");
@@ -33,13 +38,13 @@ export default function OrderPanel({ table, onClose }: { table: TableRow; onClos
 
   const cats = useQuery({ queryKey: ["categories"], queryFn: () => api<Category[]>("/categories") });
   const prods = useQuery({ queryKey: ["products", "menu"], queryFn: () => api<Page<Product>>("/products", { params: { available_only: true, page_size: 200 } }) });
-  const order = useQuery({ queryKey: ["order", orderId], enabled: !!orderId, queryFn: () => api<Order>(`/orders/${orderId}`) });
+  const order = useQuery({ queryKey: ["order", orderId], enabled: !!orderId, queryFn: () => api<Order>(`/orders/${orderId}`), refetchInterval: 10_000 });
 
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["tables"] }); qc.invalidateQueries({ queryKey: ["order"] }); qc.invalidateQueries({ queryKey: ["orders"] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["tables"] }); qc.invalidateQueries({ queryKey: ["kitchen"] }); qc.invalidateQueries({ queryKey: ["order"] }); qc.invalidateQueries({ queryKey: ["orders"] }); };
   const err = (e: any) => toast.error(e.message);
   const payload = () => Object.values(draft).map((d) => ({ product_id: d.product.id, quantity: d.quantity, notes: d.notes || null }));
 
-  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: { table_id: table.id, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(`Order #${o.order_number} started`); }, onError: err });
+  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: table ? { table_id: table.id, items: payload() } : { order_type: "parcel", customer_name: cust.name.trim() || null, customer_phone: cust.phone.trim() || null, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(`Order #${o.order_number} started`); }, onError: err });
   const add = useMutation({ mutationFn: () => api<Order>(`/orders/${orderId}/items`, { body: { items: payload() } }), onSuccess: () => { setDraft({}); refresh(); toast.success("Items added"); }, onError: err });
   const upd = useMutation({ mutationFn: (v: { id: string; quantity: number }) => api(`/orders/${orderId}/items/${v.id}`, { method: "PATCH", body: { quantity: v.quantity } }), onSuccess: refresh, onError: err });
   const rem = useMutation({ mutationFn: (id: string) => api(`/orders/${orderId}/items/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: err });
@@ -64,7 +69,7 @@ export default function OrderPanel({ table, onClose }: { table: TableRow; onClos
 
   return (
     <>
-      <Modal open onClose={onClose} full title={`Table ${table.table_number}${order.data ? ` · Order #${order.data.order_number}` : " · New order"}`}>
+      <Modal open onClose={onClose} full title={`${table ? `Table ${table.table_number}` : "Parcel"}${order.data ? ` · Order #${order.data.order_number}` : " · New order"}`}>
         <div className="flex h-full min-h-0 flex-col md:grid md:grid-cols-5 md:grid-rows-[minmax(0,1fr)]">
           {/* phone: switch between menu and order */}
           <div className="grid shrink-0 grid-cols-2 gap-1 border-b border-slate-200 bg-slate-50 p-1.5 md:hidden" role="tablist">
@@ -118,11 +123,15 @@ export default function OrderPanel({ table, onClose }: { table: TableRow; onClos
           <section aria-label="Order" className={cn("min-h-0 flex-1 flex-col bg-white md:col-span-2 md:flex", tab === "menu" ? "hidden" : "flex")}>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
               <button onClick={() => setTab("menu")} className="flex items-center gap-1 text-sm font-medium text-brand-700 md:hidden"><ArrowLeft className="h-4 w-4" />Add more items</button>
-              {order.data && <div className="flex items-center justify-between"><StatusBadge status={order.data.status} /><span className="text-xs text-slate-500">{live.length} line(s)</span></div>}
+              {!table && !orderId && <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <Input aria-label="Customer name" placeholder="Customer name" maxLength={100} value={cust.name} onChange={(e) => setCust({ ...cust, name: e.target.value })} />
+                <Input aria-label="Customer phone" placeholder="Phone" inputMode="tel" maxLength={20} value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} />
+              </div>}
+              {order.data && <div className="flex items-center justify-between"><StatusBadge status={order.data.status} /><span className="text-xs text-slate-500">{order.data.customer_name ? `${order.data.customer_name} · ` : ""}{live.length} line(s)</span></div>}
               {live.length > 0 && <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 text-sm">
                 {live.map((i) => <li key={i.id} className="flex items-center gap-2.5 p-2.5">
                   <Thumb src={i.product_id ? imageOf.get(i.product_id) : null} name={i.product_name} className="h-11 w-11 shrink-0 rounded-lg" />
-                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{i.product_name}</div><div className="text-xs text-slate-500">{money(i.unit_price)}{i.notes && ` · ${i.notes}`}</div></div>
+                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{i.product_name}</div><div className="text-xs text-slate-500">{money(i.unit_price)}{i.notes && ` · ${i.notes}`}</div><span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold", kitchenTone[i.kitchen_status])}>{kitchenLabel[i.kitchen_status]}</span></div>
                   {!closed && canWrite ? <div className="flex items-center"><Button size="icon" variant="ghost" aria-label="Decrease" disabled={i.quantity <= 1 || upd.isPending} onClick={() => upd.mutate({ id: i.id, quantity: i.quantity - 1 })}><Minus className="h-4 w-4" /></Button><b className="w-5 text-center tabular-nums">{i.quantity}</b><Button size="icon" variant="ghost" aria-label="Increase" disabled={upd.isPending} onClick={() => upd.mutate({ id: i.id, quantity: i.quantity + 1 })}><Plus className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Remove ${i.product_name}`} disabled={live.length === 1} onClick={() => rem.mutate(i.id)}><Trash2 className="h-4 w-4 text-red-600" /></Button></div> : <b>×{i.quantity}</b>}
                   <span className="w-16 shrink-0 text-right font-medium tabular-nums">{money(i.line_total)}</span></li>)}
               </ul>}
@@ -149,7 +158,7 @@ export default function OrderPanel({ table, onClose }: { table: TableRow; onClos
         </div>
       </Modal>
       {bill && orderId && <BillDialog orderId={orderId} onClose={() => { setBill(false); refresh(); onClose(); }} />}
-      <Confirm open={cancel} danger title="Cancel this order?" message="The table will become available. This is recorded in the audit log." confirmLabel="Cancel order" loading={cancelOrder.isPending} onClose={() => setCancel(false)} onConfirm={() => cancelOrder.mutate()} />
+      <Confirm open={cancel} danger title="Cancel this order?" message="Any food still in the kitchen is dropped from the kitchen screen. This is recorded in the audit log." confirmLabel="Cancel order" loading={cancelOrder.isPending} onClose={() => setCancel(false)} onConfirm={() => cancelOrder.mutate()} />
     </>
   );
 }
