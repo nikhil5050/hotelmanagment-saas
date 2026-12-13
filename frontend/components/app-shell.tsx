@@ -69,7 +69,7 @@ export default function AppShell({ aud, nav, loginPath, brand, children }: { aud
             {m.restaurant_active === false ? "This account is suspended." : `Your subscription is ${m.subscription_status}.`} New orders and billing are paused; your history stays available. <Link href="/subscription" className="font-semibold underline">Renewal instructions</Link>
           </div>
         )}
-        <main className="mx-auto max-w-7xl p-4 sm:p-6">{children}</main>
+        <main className="mx-auto max-w-7xl p-4 pb-[calc(1rem+var(--hud,0px))] sm:p-6 sm:pb-[calc(1.5rem+var(--hud,0px))]">{children}</main>
       </div>
     </div>
   );

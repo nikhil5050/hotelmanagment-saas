@@ -1,6 +1,6 @@
 "use client";
 import { cva, type VariantProps } from "class-variance-authority";
-import { Loader2, X, Inbox, AlertTriangle } from "lucide-react";
+import { Loader2, X, Inbox, AlertTriangle, Eye, EyeOff } from "lucide-react";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,20 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
   <input ref={ref} className={cn("h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm placeholder:text-slate-400 focus:border-brand-600 focus:outline-2 focus:outline-brand-600/30 disabled:bg-slate-100", className)} {...p} />
 ));
 Input.displayName = "Input";
+
+export const PasswordInput = React.forwardRef<HTMLInputElement, Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">>(({ className, ...p }, ref) => {
+  const [show, setShow] = React.useState(false);
+  return (
+    <div className="relative">
+      <Input ref={ref} type={show ? "text" : "password"} className={cn("pr-11", className)} {...p} />
+      <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} tabIndex={-1}
+        className="absolute right-1 top-1 flex h-8 w-9 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800">
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+});
+PasswordInput.displayName = "PasswordInput";
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...p }, ref) => (
   <textarea ref={ref} className={cn("min-h-20 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-600 focus:outline-2 focus:outline-brand-600/30", className)} {...p} />
@@ -89,7 +103,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
   );
 }
 
-export function Modal({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean; footer?: React.ReactNode }) {
+export function Modal({ open, onClose, title, children, wide, full, footer }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean; full?: boolean; footer?: React.ReactNode }) {
   React.useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -98,13 +112,13 @@ export function Modal({ open, onClose, title, children, wide, footer }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={cn("flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl", wide ? "sm:max-w-4xl" : "sm:max-w-lg")}>
+    <div className={cn("fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center", full ? "sm:p-6" : "sm:p-4")} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cn("flex w-full flex-col bg-white shadow-xl", full ? "h-[100dvh] rounded-none sm:h-[90vh] sm:max-w-6xl sm:rounded-2xl" : cn("max-h-[92vh] rounded-t-2xl sm:rounded-2xl", wide ? "sm:max-w-4xl" : "sm:max-w-lg"))}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
           <h2 className="font-semibold">{title}</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></Button>
         </div>
-        <div className="overflow-y-auto p-5">{children}</div>
+        <div className={cn(full ? "min-h-0 flex-1 overflow-hidden" : "overflow-y-auto p-5 pb-[calc(1.25rem+var(--hud,0px))] sm:pb-5")}>{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
       </div>
     </div>
@@ -145,7 +159,7 @@ export function Pager({ page, pageSize, total, onChange }: { page: number; pageS
   );
 }
 
-export const Table = ({ className, ...p }: React.HTMLAttributes<HTMLTableElement>) => <div className="overflow-x-auto"><table className={cn("w-full text-left text-sm", className)} {...p} /></div>;
+export const Table = ({ className, ...p }: React.HTMLAttributes<HTMLTableElement>) => <div className="table-wrap overflow-x-auto"><table className={cn("w-full text-left text-sm", className)} {...p} /></div>;
 export const Th = ({ className, ...p }: React.ThHTMLAttributes<HTMLTableCellElement>) => <th className={cn("whitespace-nowrap bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500", className)} {...p} />;
 export const Td = ({ className, ...p }: React.TdHTMLAttributes<HTMLTableCellElement>) => <td className={cn("border-t border-slate-100 px-4 py-3 align-middle", className)} {...p} />;
 

@@ -9,7 +9,14 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Extra bottom space so the floating badge Netlify adds on its free plan never covers buttons.
+   Set to 0px if you move to a paid Netlify plan or another host. */
+:root { --hud: 3.5rem; }
+
 body { background: #f8fafc; color: #0f172a; }
+/* Action columns (last cell, right-aligned) stay visible while a wide table scrolls sideways on phones. */
+.table-wrap td.text-right:last-child { position: sticky; right: 0; background: #fff; box-shadow: -10px 0 10px -10px rgb(15 23 42 / 0.2); }
+
 button:not(:disabled), [role="button"] { cursor: pointer; }
 
 /* ---------- 80mm thermal receipt ---------- */

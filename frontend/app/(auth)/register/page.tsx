@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import AuthCard from "@/components/auth-card";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field, Input, PasswordInput } from "@/components/ui";
 import { api, setToken } from "@/lib/api";
 
 const schema = z.object({
@@ -38,8 +38,8 @@ export default function RegisterPage() {
         <Field label="Restaurant name" error={errors.restaurant_name?.message}><Input {...register("restaurant_name")} /></Field>
         <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register("email")} /></Field>
         <Field label="Phone number" error={errors.phone?.message}><Input type="tel" autoComplete="tel" {...register("phone")} /></Field>
-        <Field label="Password" error={errors.password?.message} hint="8+ characters with letters and numbers"><Input type="password" autoComplete="new-password" {...register("password")} /></Field>
-        <Field label="Confirm password" error={errors.confirm_password?.message}><Input type="password" autoComplete="new-password" {...register("confirm_password")} /></Field>
+        <Field label="Password" error={errors.password?.message} hint="8+ characters with letters and numbers"><PasswordInput autoComplete="new-password" {...register("password")} /></Field>
+        <Field label="Confirm password" error={errors.confirm_password?.message}><PasswordInput autoComplete="new-password" {...register("confirm_password")} /></Field>
         <Button type="submit" className="w-full" loading={busy}>Create account</Button>
       </form>
     </AuthCard>

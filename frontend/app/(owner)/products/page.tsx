@@ -32,17 +32,31 @@ export default function Products() {
       <Card>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
           <div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input aria-label="Search products" className="pl-9" placeholder="Search products" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
-          <Select aria-label="Filter by category" className="w-48" value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">All categories</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+          <Select aria-label="Filter by category" className="w-full sm:w-48" value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">All categories</option>{cats.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         </div>
         {q.isLoading ? <div className="space-y-2 p-5"><Skeleton className="h-10" /><Skeleton className="h-10" /></div> : q.isError ? <ErrorState error={q.error} retry={() => q.refetch()} /> :
           !q.data?.items.length ? <Empty title="No products found" hint={search || cat ? "Try a different search or filter." : "Add your first product."} /> : <>
-          <Table><thead><tr><Th>Product</Th><Th>Category</Th><Th>Price</Th><Th>GST</Th><Th>Available</Th><Th /></tr></thead><tbody>
+          <div className="hidden md:block"><Table><thead><tr><Th>Product</Th><Th>Category</Th><Th>Price</Th><Th>GST</Th><Th>Available</Th><Th /></tr></thead><tbody>
             {q.data.items.map((p) => <tr key={p.id}>
-              <Td><div className="flex items-center gap-3">{p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded-md object-cover" /> : <div className="h-10 w-10 rounded-md bg-slate-100" />}<span className="font-medium">{p.name}</span></div></Td>
+              <Td><div className="flex items-center gap-3">{p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="h-12 w-12 rounded-lg object-cover" /> : <div className="h-12 w-12 rounded-lg bg-slate-100" />}<span className="font-medium">{p.name}</span></div></Td>
               <Td>{catName(p.category_id)}</Td><Td>{money(p.price)}</Td><Td>{p.gst_rate ? `${Number(p.gst_rate)}%` : <span className="text-slate-400">default</span>}</Td>
               <Td><button onClick={() => toggle.mutate(p)} aria-label={`Toggle availability of ${p.name}`}><Badge color={p.is_available ? "green" : "red"}>{p.is_available ? "available" : "unavailable"}</Badge></button></Td>
               <Td className="text-right"><Button variant="ghost" size="icon" aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label={`Delete ${p.name}`} onClick={() => setDel(p)}><Trash2 className="h-4 w-4 text-red-600" /></Button></Td></tr>)}
-          </tbody></Table><Pager page={page} pageSize={20} total={q.data.total} onChange={setPage} /></>}
+          </tbody></Table></div>
+          <ul className="divide-y divide-slate-100 md:hidden">
+            {q.data.items.map((p) => <li key={p.id} className="flex gap-3 p-3">
+              {p.image_url ? <img src={p.image_url} alt="" loading="lazy" className="h-20 w-20 shrink-0 rounded-xl object-cover" /> : <div className="h-20 w-20 shrink-0 rounded-xl bg-gradient-to-br from-brand-50 to-slate-100" />}
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{p.name}</div>
+                <div className="text-xs text-slate-500">{catName(p.category_id)}{p.gst_rate ? ` · GST ${Number(p.gst_rate)}%` : ""}</div>
+                <div className="mt-1 font-bold text-brand-700">{money(p.price)}</div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <button onClick={() => toggle.mutate(p)} aria-label={`Toggle availability of ${p.name}`}><Badge color={p.is_available ? "green" : "red"}>{p.is_available ? "available" : "unavailable"}</Badge></button>
+                  <div className="flex"><Button variant="secondary" size="icon" aria-label={`Edit ${p.name}`} onClick={() => setEdit(p)}><Pencil className="h-4 w-4" /></Button><Button variant="secondary" size="icon" className="ml-2" aria-label={`Delete ${p.name}`} onClick={() => setDel(p)}><Trash2 className="h-4 w-4 text-red-600" /></Button></div>
+                </div>
+              </div>
+            </li>)}
+          </ul><Pager page={page} pageSize={20} total={q.data.total} onChange={setPage} /></>}
       </Card>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit product" : "Add product"}>
         {edit && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>

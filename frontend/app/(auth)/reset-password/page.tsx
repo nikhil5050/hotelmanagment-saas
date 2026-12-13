@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import AuthCard from "@/components/auth-card";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field, PasswordInput } from "@/components/ui";
 import { api } from "@/lib/api";
 
 function Form() {
@@ -20,8 +20,8 @@ function Form() {
       try { await api("/auth/reset-password", { body: { token, new_password: pw }, auth: false }); toast.success("Password updated"); router.replace("/login"); }
       catch (er: any) { toast.error(er.fieldErrors?.[0]?.message ?? er.message); setBusy(false); }
     }}>
-      <Field label="New password" hint="8+ characters with letters and numbers"><Input type="password" required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
-      <Field label="Confirm password" error={mismatch ? "Passwords do not match" : undefined}><Input type="password" required value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
+      <Field label="New password" hint="8+ characters with letters and numbers"><PasswordInput required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+      <Field label="Confirm password" error={mismatch ? "Passwords do not match" : undefined}><PasswordInput required value={pw2} onChange={(e) => setPw2(e.target.value)} /></Field>
       <Button type="submit" className="w-full" loading={busy} disabled={!token}>Update password</Button>
       {!token && <p className="text-sm text-red-600">This link is missing its token. Request a new one.</p>}
     </form>
