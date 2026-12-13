@@ -1,0 +1,18 @@
+# Render Blueprint for the FRONTEND (Next.js). The backend service is created separately.
+# Render dashboard -> New -> Blueprint -> pick this repo. You will be asked for BACKEND_URL.
+services:
+  - type: web
+    name: tableturn-web
+    runtime: node
+    plan: free
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_URL
+        value: /api/v1
+      - key: BACKEND_URL
+        sync: false   # you type this in the dashboard: https://<your-backend>.onrender.com (no trailing slash)
