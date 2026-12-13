@@ -8,3 +8,10 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Forward API calls to the Render backend (keeps cookies first-party, no CORS needed).
+[[redirects]]
+  from = "/api/v1/*"
+  to = "https://hotelmanagment-saas.onrender.com/api/v1/:splat"
+  status = 200
+  force = true
