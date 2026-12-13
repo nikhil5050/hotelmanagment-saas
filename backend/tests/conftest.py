@@ -23,10 +23,24 @@ from app.utils.ratelimit import limiter
 PASSWORD = "Passw0rd!x"
 
 
+_schema_ready = False
+
+
 @pytest.fixture(autouse=True)
 def fresh_db():
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+    """SQLite: rebuild per test (fast). PostgreSQL (remote): build once, then TRUNCATE per test."""
+    global _schema_ready
+    if engine.dialect.name == "postgresql":
+        if not _schema_ready:
+            Base.metadata.drop_all(engine)
+            Base.metadata.create_all(engine)
+            _schema_ready = True
+        names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+        with engine.begin() as c:
+            c.exec_driver_sql(f"TRUNCATE {names} RESTART IDENTITY CASCADE")
+    else:
+        Base.metadata.drop_all(engine)
+        Base.metadata.create_all(engine)
     limiter.reset()
     yield
 

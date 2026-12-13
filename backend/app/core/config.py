@@ -5,10 +5,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # ../.env.local is written by `neon init`/`neon deploy` (DATABASE_URL, DATABASE_URL_UNPOOLED); backend/.env overrides it
+    model_config = SettingsConfigDict(env_file=("../.env.local", ".env"), extra="ignore")
 
     APP_ENV: str = "development"  # development | production | test
     DATABASE_URL: str = "sqlite:///./dev.db"
+    DATABASE_URL_UNPOOLED: str = ""  # Neon direct (non-PgBouncer) URL, used for migrations
     JWT_SECRET_KEY: str = "dev-access-secret-change-me-0123456789"
     JWT_REFRESH_SECRET_KEY: str = "dev-refresh-secret-change-me-0123456789"
     BCRYPT_ROUNDS: int = 12
@@ -38,7 +40,7 @@ class Settings(BaseSettings):
     PAYMENT_BANK_DETAILS: str = ""
     ADMIN_CONTACT: str = ""
 
-    @field_validator("DATABASE_URL")
+    @field_validator("DATABASE_URL", "DATABASE_URL_UNPOOLED")
     @classmethod
     def _normalize_db(cls, v: str) -> str:
         # Railway/Heroku style URLs -> SQLAlchemy psycopg3 driver
