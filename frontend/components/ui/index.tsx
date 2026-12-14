@@ -118,8 +118,8 @@ export function Modal({ open, onClose, title, children, wide, full, footer }: { 
           <h2 className="font-semibold">{title}</h2>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></Button>
         </div>
-        <div className={cn(full ? "min-h-0 flex-1 overflow-hidden" : "overflow-y-auto p-5 pb-[calc(1.25rem+var(--hud,0px))] sm:pb-5")}>{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">{footer}</div>}
+        <div className={cn(full ? "min-h-0 flex-1 overflow-hidden" : footer ? "overflow-y-auto p-5" : "overflow-y-auto p-5 pb-[calc(1.25rem+var(--hud,0px))] sm:pb-5")}>{children}</div>
+        {footer && <div className="flex justify-end gap-2 border-t border-slate-100 px-5 pt-3 pb-[calc(0.75rem+var(--hud,0px))] sm:pb-3">{footer}</div>}
       </div>
     </div>
   );

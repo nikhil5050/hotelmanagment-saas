@@ -49,7 +49,7 @@ export default function GuestOrder() {
   const order = m.order;
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg bg-slate-50 pb-28">
+    <div className="mx-auto min-h-screen max-w-lg bg-slate-50 pb-[calc(7rem+var(--hud,0px))]">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           {m.logo_url && <img src={m.logo_url} alt="" className="h-10 w-10 rounded-lg object-cover" />}
@@ -100,7 +100,7 @@ export default function GuestOrder() {
       </main>
 
       {count > 0 && !cartOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-lg p-3">
+        <div className="fixed inset-x-0 z-30 mx-auto max-w-lg p-3" style={{ bottom: "var(--hud, 0px)" }}>
           <button onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between rounded-xl bg-brand-600 px-4 py-3.5 font-semibold text-white shadow-lg">
             <span className="flex items-center gap-2"><ShoppingBag className="h-5 w-5" />{count} item{count > 1 ? "s" : ""}</span><span className="tabular-nums">View cart · {money(total, cur)}</span>
           </button>
@@ -121,7 +121,7 @@ export default function GuestOrder() {
                 </div>))}
               <input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} placeholder="Your name (optional)" className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm" />
             </div>
-            <div className="border-t border-slate-100 p-4">
+            <div className="border-t border-slate-100 p-4 pb-[calc(1rem+var(--hud,0px))]">
               <div className="mb-3 flex justify-between font-semibold"><span>Subtotal</span><span className="tabular-nums">{money(total, cur)}</span></div>
               <Button size="lg" className="w-full" loading={place.isPending} onClick={() => place.mutate()}>Place order</Button>
             </div>

@@ -64,7 +64,7 @@ export default function Home() {
           <p className="mt-6 text-xs text-slate-500">No card needed to start. Pay by UPI or bank transfer when your trial ends — we activate your plan after verifying payment.</p>
         </div>
       </section>
-      <footer className="py-8 text-center text-sm text-slate-500">© {new Date().getFullYear()} TableTurn</footer>
+      <footer className="pt-8 pb-[calc(2rem+var(--hud,0px))] text-center text-sm text-slate-500">© {new Date().getFullYear()} TableTurn</footer>
     </div>
   );
 }
