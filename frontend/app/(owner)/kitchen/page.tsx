@@ -1,6 +1,6 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCheck, ChefHat, Flame, PackageCheck, Utensils } from "lucide-react";
+import { CheckCheck, ChefHat, Flame, PackageCheck, QrCode, Utensils } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button, Empty, ErrorState, PageHeader, Skeleton } from "@/components/ui";
@@ -67,8 +67,8 @@ export default function Kitchen() {
                       <div className="p-3">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-lg font-bold leading-tight">{parcel ? <><PackageCheck className="h-5 w-5 shrink-0 text-violet-600" />Parcel {t.token}</> : <>Table {t.table_number}</>}</div>
-                            <div className="truncate text-xs text-slate-500">Order #{t.order_number}{parcel && t.customer_name ? ` · ${t.customer_name}` : ""}</div>
+                            <div className="flex items-center gap-1.5 text-lg font-bold leading-tight">{parcel ? <><PackageCheck className="h-5 w-5 shrink-0 text-violet-600" />Parcel {t.token}</> : <>Table {t.table_number}</>}{t.source === "qr" && <span title="Ordered by the guest from the table QR code" className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800"><QrCode className="h-3.5 w-3.5" />QR</span>}</div>
+                            <div className="truncate text-xs text-slate-500">Order #{t.order_number}{(parcel || t.source === "qr") && t.customer_name ? ` · ${t.customer_name}` : ""}</div>
                           </div>
                           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums", a.late ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-600")}>{a.text}</span>
                         </div>

@@ -128,3 +128,12 @@ def test_qr_alerts_are_tenant_scoped(client, owner_a):
     cur = client.get(f"{API}/orders/qr-alerts", headers=other).json()["cursor"]
     client.post(f"{API}/public/t/{table['qr_token']}/orders", json={"items": [{"product_id": prod["id"], "quantity": 1}]})
     assert client.get(f"{API}/orders/qr-alerts", headers=other, params={"since": cur}).json()["events"] == []
+
+
+def test_kitchen_ticket_marks_qr_orders(client, owner_a):
+    prod, table = setup(client, owner_a)
+    client.post(f"{API}/public/t/{table['qr_token']}/orders", json={"items": [{"product_id": prod["id"], "quantity": 1}], "customer_name": "Asha"})
+    t2 = make_table(client, owner_a, "8")
+    client.post(f"{API}/orders", headers=owner_a, json={"table_id": t2["id"], "items": [{"product_id": prod["id"], "quantity": 1}]})
+    got = {t["table_number"]: t["source"] for t in client.get(f"{API}/kitchen/tickets", headers=owner_a).json()}
+    assert got == {"7": "qr", "8": "staff"}
