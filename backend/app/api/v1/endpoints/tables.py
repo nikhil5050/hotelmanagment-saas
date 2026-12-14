@@ -1,3 +1,4 @@
+import secrets
 import uuid
 
 from fastapi import APIRouter, Depends
@@ -12,7 +13,7 @@ from app.models import Order, RestaurantTable
 from app.models.enums import ACTIVE_ORDER_STATUSES, OrderStatus
 from app.schemas.common import Message
 from app.schemas.orders import OrderOut, TableIn, TableOut, TableUpdate
-from app.services import order_service
+from app.services import audit, order_service
 
 router = APIRouter(tags=["tables"])
 
@@ -23,7 +24,7 @@ def _table_out(table: RestaurantTable, order: Order | None) -> TableOut:
     if order is not None:
         status = "bill_pending" if order.status == OrderStatus.bill_pending.value else "occupied"
     return TableOut(
-        id=table.id, table_number=table.table_number, capacity=table.capacity, is_active=table.is_active, status=status,
+        id=table.id, table_number=table.table_number, capacity=table.capacity, is_active=table.is_active, qr_token=table.qr_token, status=status,
         active_order_id=order.id if order else None, active_order_total=order.subtotal if order else None, active_since=order.created_at if order else None,
     )
 
@@ -81,6 +82,16 @@ def deactivate_table(table_id: uuid.UUID, t: Tenant = Depends(get_tenant), db: S
     table.is_active = False  # soft: old orders/bills still reference it
     db.commit()
     return Message(message="Table deactivated")
+
+
+@router.post("/tables/{table_id}/regenerate-qr", response_model=TableOut)
+def regenerate_qr(table_id: uuid.UUID, t: Tenant = Depends(get_tenant), db: Session = Depends(get_db)):
+    """Issue a fresh QR token. The old printed QR stops working immediately (use if a QR was leaked or photographed)."""
+    table = order_service.get_table(db, t.id, table_id)
+    table.qr_token = secrets.token_urlsafe(16)
+    audit.log_action(db, "table.qr_regenerated", actor_id=t.user.id, restaurant_id=t.id, entity_type="table", entity_id=table.id)
+    db.commit()
+    return _table_out(table, order_service.active_order_for_table(db, t.id, table.id))
 
 
 @router.get("/tables/{table_id}/current-order", response_model=OrderOut | None)

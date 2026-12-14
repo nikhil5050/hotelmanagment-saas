@@ -17,6 +17,10 @@ from app.services import audit
 ZERO = Decimal("0.00")
 
 
+def _actor(t: Tenant):
+    return t.user.id if t.user else None  # guests ordering via QR have no user
+
+
 def get_table(db: Session, rid, table_id) -> RestaurantTable:
     t = db.scalar(select(RestaurantTable).where(RestaurantTable.id == table_id, RestaurantTable.restaurant_id == rid))
     if not t:
@@ -75,7 +79,7 @@ def _next_token(db: Session, t: Tenant) -> int:
     return (last or 0) + 1
 
 
-def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "dine_in", customer_name: str | None = None, customer_phone: str | None = None) -> Order:
+def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "dine_in", customer_name: str | None = None, customer_phone: str | None = None, source: str = "staff") -> Order:
     table = None
     if order_type == OrderType.parcel.value:
         table_id = None  # parcels have no table, so any number can be open at once
@@ -87,7 +91,7 @@ def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "din
             raise conflict("This table already has an active order. Add items to it instead.", "table_occupied")
     # lock the restaurant row so order numbers are gap-free and unique under concurrency
     r = db.scalar(select(Restaurant).where(Restaurant.id == t.id).with_for_update())
-    order = Order(restaurant_id=t.id, table_id=table.id if table else None, order_type=order_type, order_number=r.next_order_no, status=OrderStatus.running.value, created_by=t.user.id,
+    order = Order(restaurant_id=t.id, table_id=table.id if table else None, order_type=order_type, order_number=r.next_order_no, status=OrderStatus.running.value, created_by=_actor(t), source=source,
                   customer_name=(customer_name or '').strip() or None, customer_phone=(customer_phone or '').strip() or None)
     r.next_order_no += 1
     if order_type == OrderType.parcel.value:
@@ -103,7 +107,7 @@ def create_order(db: Session, t: Tenant, table_id, items, order_type: str = "din
                                      gst_rate=t.settings.default_gst_rate, quantity=1, kitchen_status="served"))
     db.flush()
     recompute_subtotal(order)
-    audit.log_action(db, "order.created", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id,
+    audit.log_action(db, "order.created", actor_id=_actor(t), restaurant_id=t.id, entity_type="order", entity_id=order.id,
                      details={"order_number": order.order_number, "table": order.table_number, "type": order_type})
     try:
         db.flush()
@@ -127,8 +131,8 @@ def add_items(db: Session, t: Tenant, order_id, items) -> Order:
         order.status = OrderStatus.running.value  # more food ordered after bill was requested
     db.flush()
     recompute_subtotal(order)
-    audit.log_action(db, "order.items_added", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id,
-                     details={"items": [{"product_id": str(i.product_id), "qty": i.quantity} for i in items]})
+    audit.log_action(db, "order.items_added", actor_id=_actor(t), restaurant_id=t.id, entity_type="order", entity_id=order.id,
+                     details={"table": order.table_number, "order_number": order.order_number, "items": [{"product_id": str(i.product_id), "qty": i.quantity} for i in items]})
     return order
 
 
@@ -144,7 +148,7 @@ def update_item(db: Session, t: Tenant, order_id, item_id, quantity: int | None,
     if notes_given:
         item.notes = notes
     recompute_subtotal(order)
-    audit.log_action(db, "order.item_updated", actor_id=t.user.id, restaurant_id=t.id, entity_type="order_item", entity_id=item.id,
+    audit.log_action(db, "order.item_updated", actor_id=_actor(t), restaurant_id=t.id, entity_type="order_item", entity_id=item.id,
                      details={"order_id": str(order.id), "before": before, "after": {"quantity": item.quantity, "notes": item.notes}})
     return order
 
@@ -159,7 +163,7 @@ def remove_item(db: Session, t: Tenant, order_id, item_id) -> Order:
         raise bad_request("Cannot remove the last item. Cancel the order instead.", "last_item")
     item.is_cancelled = True  # kept (not deleted) for the audit trail
     recompute_subtotal(order)
-    audit.log_action(db, "order.item_removed", actor_id=t.user.id, restaurant_id=t.id, entity_type="order_item", entity_id=item.id,
+    audit.log_action(db, "order.item_removed", actor_id=_actor(t), restaurant_id=t.id, entity_type="order_item", entity_id=item.id,
                      details={"order_id": str(order.id), "product": item.product_name, "quantity": item.quantity})
     return order
 
@@ -168,7 +172,8 @@ def request_bill(db: Session, t: Tenant, order_id) -> Order:
     order = get_order(db, t.id, order_id, lock=True)
     _require_editable(order)
     order.status = OrderStatus.bill_pending.value
-    audit.log_action(db, "order.bill_requested", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id)
+    audit.log_action(db, "order.bill_requested", actor_id=_actor(t), restaurant_id=t.id, entity_type="order", entity_id=order.id,
+                     details={"table": order.table_number, "order_number": order.order_number})
     return order
 
 
@@ -177,5 +182,5 @@ def cancel_order(db: Session, t: Tenant, order_id, reason: str | None) -> Order:
     _require_editable(order)
     order.status = OrderStatus.cancelled.value
     order.closed_at = utcnow()
-    audit.log_action(db, "order.cancelled", actor_id=t.user.id, restaurant_id=t.id, entity_type="order", entity_id=order.id, details={"reason": reason})
+    audit.log_action(db, "order.cancelled", actor_id=_actor(t), restaurant_id=t.id, entity_type="order", entity_id=order.id, details={"reason": reason})
     return order

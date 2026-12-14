@@ -1,12 +1,13 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, X } from "lucide-react";
+import { Bell, BellOff, ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { logout, type Aud } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/hooks/use-me";
+import { useQrAlerts } from "@/hooks/use-qr-alerts";
 import { Button, Skeleton } from "@/components/ui";
 
 export type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }> };
@@ -18,6 +19,7 @@ export default function AppShell({ aud, nav, loginPath, brand, children }: { aud
   const qc = useQueryClient();
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const alerts = useQrAlerts(aud === "owner" && !!me.data && me.data.subscription_allows_write !== false);
 
   useEffect(() => { if (me.isError) router.replace(loginPath); }, [me.isError, router, loginPath]);
   useEffect(() => setMobile(false), [path]);
@@ -62,6 +64,7 @@ export default function AppShell({ aud, nav, loginPath, brand, children }: { aud
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setMobile(true)} aria-label="Open menu"><MenuIcon className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1 truncate font-medium">{aud === "owner" ? m.restaurant_name : "Super Admin"}</div>
+          {aud === "owner" && <button onClick={alerts.toggle} aria-pressed={alerts.soundOn} title={alerts.soundOn ? "QR order sound is ON (click to mute)" : "QR order sound is OFF (click to turn on)"} className={cn("flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm", alerts.soundOn ? "text-brand-700 hover:bg-brand-50" : "text-slate-400 hover:bg-slate-100")}>{alerts.soundOn ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}<span className="hidden sm:inline">{alerts.soundOn ? "Sound on" : "Muted"}</span></button>}
           <div className="hidden text-sm text-slate-500 sm:block">{m.user.full_name}</div>
         </header>
         {expired && (

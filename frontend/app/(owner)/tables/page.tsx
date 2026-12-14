@@ -1,12 +1,13 @@
 "use client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, PackageCheck, Pencil, Plus, Users } from "lucide-react";
+import { ArrowRight, PackageCheck, Pencil, Plus, Printer, QrCode, RefreshCw, Users } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { toast } from "sonner";
 import OrderPanel from "@/features/orders/order-panel";
 import { Button, Empty, ErrorState, Field, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
-import { cn, money } from "@/lib/utils";
+import { cn, money, qrUrl } from "@/lib/utils";
 import type { TableRow } from "@/types";
 
 type Status = "available" | "occupied" | "bill_pending";
@@ -23,10 +24,15 @@ export default function Tables() {
   const [open, setOpen] = useState<TableRow | null>(null);
   const [edit, setEdit] = useState<any>(null);
   const [parcel, setParcel] = useState(false);
+  const [qr, setQr] = useState<TableRow | null>(null);
   const [filter, setFilter] = useState<"all" | Status>("all");
   const save = useMutation({
     mutationFn: (t: any) => t.id ? api(`/tables/${t.id}`, { method: "PUT", body: { table_number: t.table_number, capacity: Number(t.capacity) } }) : api("/tables", { body: { table_number: t.table_number, capacity: Number(t.capacity) } }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["tables"] }); setEdit(null); toast.success("Table saved"); }, onError: (e: any) => toast.error(e.message),
+    onSuccess: (saved: any, vars: any) => { qc.invalidateQueries({ queryKey: ["tables"] }); setEdit(null); toast.success("Table saved"); if (!vars.id && saved?.qr_token) setQr(saved); }, onError: (e: any) => toast.error(e.message),
+  });
+  const regen = useMutation({
+    mutationFn: (id: string) => api<TableRow>(`/tables/${id}/regenerate-qr`, { method: "POST" }),
+    onSuccess: (t) => { qc.invalidateQueries({ queryKey: ["tables"] }); setQr(t); toast.success("New QR generated. The old printed QR no longer works."); }, onError: (e: any) => toast.error(e.message),
   });
   const deactivate = useMutation({ mutationFn: (id: string) => api(`/tables/${id}`, { method: "DELETE" }), onSuccess: () => { qc.invalidateQueries({ queryKey: ["tables"] }); setEdit(null); toast.success("Table deactivated"); }, onError: (e: any) => toast.error(e.message) });
   const counts = (s: string) => q.data?.filter((t) => t.status === s).length ?? 0;
@@ -41,7 +47,7 @@ export default function Tables() {
 
   return (
     <>
-      <PageHeader title="Tables" description="Tap a table to take or review an order" actions={<><Button onClick={() => setParcel(true)}><PackageCheck className="h-4 w-4" />Quick parcel</Button><Button variant="secondary" onClick={() => setEdit({ table_number: "", capacity: 4 })}><Plus className="h-4 w-4" />Add table</Button></>} />
+      <PageHeader title="Tables" description="Tap a table to take or review an order" actions={<><Button onClick={() => setParcel(true)}><PackageCheck className="h-4 w-4" />Quick parcel</Button><Button variant="secondary" onClick={() => window.open("/print/qr", "_blank")}><QrCode className="h-4 w-4" />Print all QR</Button><Button variant="secondary" onClick={() => setEdit({ table_number: "", capacity: 4 })}><Plus className="h-4 w-4" />Add table</Button></>} />
 
       <div className="mb-5 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Filter tables by status">
         {tabs.map((t) => (
@@ -74,11 +80,25 @@ export default function Tables() {
                 </div>
                 <div className="mt-3 flex items-center gap-1 text-xs font-medium text-slate-500 group-hover:text-slate-900">{th.cta}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></div>
               </button>
-              <button onClick={() => setEdit(t)} aria-label={`Edit table ${t.table_number}`} className="absolute right-2 top-3.5 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Pencil className="h-4 w-4" /></button>
+              <div className="absolute right-2 top-3.5 flex">
+                <button onClick={() => setQr(t)} aria-label={`QR code for table ${t.table_number}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><QrCode className="h-4 w-4" /></button>
+                <button onClick={() => setEdit(t)} aria-label={`Edit table ${t.table_number}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Pencil className="h-4 w-4" /></button>
+              </div>
             </div>); })}
         </div>}
       {open && <OrderPanel table={open} onClose={() => setOpen(null)} />}
       {parcel && <OrderPanel table={null} onClose={() => setParcel(false)} />}
+      <Modal open={!!qr} onClose={() => setQr(null)} title={`QR code · Table ${qr?.table_number ?? ""}`}>
+        {qr && <div className="space-y-4 text-center">
+          <div className="mx-auto w-fit rounded-xl border border-slate-200 p-3"><QRCodeSVG value={qrUrl(qr.qr_token)} size={220} level="M" marginSize={1} /></div>
+          <p className="text-sm text-slate-600">Guests scan this at <b>Table {qr.table_number}</b> to see the menu and order from their phone.</p>
+          <p className="break-all rounded-lg bg-slate-50 p-2 text-xs text-slate-500">{qrUrl(qr.qr_token)}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button onClick={() => window.open(`/print/qr?table=${qr.id}`, "_blank")}><Printer className="h-4 w-4" />Print QR</Button>
+            <Button variant="secondary" loading={regen.isPending} onClick={() => { if (window.confirm("Generate a new QR? The old printed QR for this table will stop working.")) regen.mutate(qr.id); }}><RefreshCw className="h-4 w-4" />New QR</Button>
+          </div>
+        </div>}
+      </Modal>
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Edit table" : "Add table"}>
         {edit && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit); }}>
           <Field label="Table number / name"><Input required maxLength={20} value={edit.table_number} onChange={(e) => setEdit({ ...edit, table_number: e.target.value })} /></Field>

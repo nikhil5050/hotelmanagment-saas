@@ -49,7 +49,7 @@ class Tenant:
     """Everything derived from the authenticated user's membership.
     A restaurant_id sent by the client is NEVER used for authorization."""
 
-    user: User
+    user: User | None  # None for guest (QR) requests - there is no logged-in staff member
     restaurant: Restaurant
     settings: RestaurantSettings
     subscription: Subscription | None

@@ -41,6 +41,7 @@ class OrderOut(ORM):
     customer_name: str | None
     customer_phone: str | None
     token: str | None
+    source: str
     kitchen_stage: str
     status: str
     subtotal: Money
@@ -56,6 +57,7 @@ class OrderSummary(ORM):
     order_type: str
     customer_name: str | None
     token: str | None
+    source: str
     kitchen_stage: str
     status: str
     subtotal: Money
@@ -68,6 +70,7 @@ class TableOut(ORM):
     table_number: str
     capacity: int
     is_active: bool
+    qr_token: str
     status: str  # computed: available | occupied | bill_pending
     active_order_id: uuid.UUID | None = None
     active_order_total: Money | None = None

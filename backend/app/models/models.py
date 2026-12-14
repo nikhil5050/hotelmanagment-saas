@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -132,6 +133,9 @@ class RestaurantTable(IdMixin, TimestampMixin, Base):
     table_number: Mapped[str] = mapped_column(String(20))
     capacity: Mapped[int] = mapped_column(Integer, default=4)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Unguessable token baked into the table's QR code (/t/<token>). Generated for every new table;
+    # regenerating it invalidates old printed QR codes.
+    qr_token: Mapped[str] = mapped_column(String(64), unique=True, index=True, default=lambda: secrets.token_urlsafe(16))
 
 
 # ----------------------------------------------------------------- orders & billing
@@ -154,6 +158,7 @@ class Order(IdMixin, TimestampMixin, Base):
     order_type: Mapped[str] = mapped_column(String(20), default="dine_in", server_default="dine_in")  # dine_in | parcel
     customer_name: Mapped[str | None] = mapped_column(String(100))
     customer_phone: Mapped[str | None] = mapped_column(String(20))
+    source: Mapped[str] = mapped_column(String(10), default="staff", server_default="staff")  # staff | qr (guest scanned the table QR)
     token_number: Mapped[int | None] = mapped_column(Integer)  # parcel pickup token, restarts every day
     order_number: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="running")
