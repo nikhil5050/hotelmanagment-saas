@@ -37,7 +37,7 @@ export default function GuestOrder() {
   });
   const bill = useMutation({
     mutationFn: () => api<PublicOrder>(`${base}/request-bill`, { auth: false, method: "POST" }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["guest", token] }); toast.success("Bill requested — our staff will be with you shortly"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["guest", token] }); toast.success("Bill is ready — please pay at the counter"); },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -73,8 +73,8 @@ export default function GuestOrder() {
           <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 font-semibold"><span>Subtotal</span><span className="tabular-nums">{money(order.subtotal, cur)}</span></div>
           <p className="mt-1 text-xs text-slate-500">Taxes (if any) are added on the final bill.</p>
           {order.status === "bill_pending"
-            ? <p className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 p-2.5 text-sm text-emerald-800"><CheckCircle2 className="h-4 w-4" />Our staff will bring your bill. You can pay by cash, UPI or card at the table.</p>
-            : <Button variant="secondary" className="mt-3 w-full" loading={bill.isPending} onClick={() => bill.mutate()}><Receipt className="h-4 w-4" />Request bill &amp; pay</Button>}
+            ? <div className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900"><p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="h-4 w-4 shrink-0" />Your bill is ready</p><p className="mt-1">Please go to the <b>counter</b> and pay. Tell the cashier <b>Table {m.table_number}</b>. Cash, UPI and card are accepted there.</p></div>
+            : <Button variant="secondary" className="mt-3 w-full" loading={bill.isPending} onClick={() => bill.mutate()}><Receipt className="h-4 w-4" />Get my bill ready</Button>}
         </section>)}
 
       <main className="space-y-6 px-4 pt-2">

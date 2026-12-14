@@ -73,7 +73,7 @@ export function useQrAlerts(enabled: boolean) {
         if (soundRef.current) playAlert(bill ? "bill" : "order");
         for (const e of r.events.slice(0, 3)) {
           const t = e.table ? `Table ${e.table}` : "A table";
-          toast(e.kind === "bill" ? `${t} wants the bill` : e.new ? `New QR order — ${t}` : `${t} added more items`, { duration: 8000 });
+          toast(e.kind === "bill" ? `${t} is coming to the counter to pay` : e.new ? `New QR order — ${t}` : `${t} added more items`, { duration: 8000 });
         }
       } catch { /* offline / signed out: try again next tick */ }
     };
