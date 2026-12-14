@@ -4,6 +4,7 @@ import { ArrowRight, PackageCheck, Pencil, Plus, Printer, QrCode, RefreshCw, Use
 import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { toast } from "sonner";
+import TableVisual from "@/components/table-visual";
 import OrderPanel from "@/features/orders/order-panel";
 import { Button, Empty, ErrorState, Field, Input, Modal, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -67,20 +68,20 @@ export default function Tables() {
             <div key={t.id} className={cn("group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-lg", th.card)}>
               <div className={cn("h-1.5 w-full", th.bar)} />
               <button onClick={() => setOpen(t)} className="block w-full p-3 text-left sm:p-4" aria-label={`Table ${t.table_number}, ${th.label}`}>
-                <div className="flex items-center gap-3">
-                  <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-xl font-bold sm:h-14 sm:w-14 sm:text-2xl", th.num)}><span className="max-w-full truncate px-1">{t.table_number}</span></div>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-800">Table {t.table_number}</div>
-                    <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Users className="h-3.5 w-3.5" />{t.capacity} seats</div>
-                  </div>
+                <div className="flex h-[150px] items-center justify-center rounded-xl bg-[radial-gradient(circle_at_50%_40%,#f8fafc,#e2e8f0)] ring-1 ring-inset ring-slate-200/70">
+                  <TableVisual number={t.table_number} seats={t.capacity} status={(t.status as Status) in theme ? (t.status as Status) : "available"} />
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0 truncate text-sm font-semibold text-slate-800">Table {t.table_number}</div>
+                  <div className="flex shrink-0 items-center gap-1 text-xs text-slate-500"><Users className="h-3.5 w-3.5" />{t.capacity} seats</div>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
                   <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", th.badge)}>{th.label}</span>
                   {t.active_order_total && <span className="text-sm font-bold tabular-nums text-slate-900">{money(t.active_order_total)}</span>}
                 </div>
                 <div className="mt-3 flex items-center gap-1 text-xs font-medium text-slate-500 group-hover:text-slate-900">{th.cta}<ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></div>
               </button>
-              <div className="absolute right-2 top-3.5 flex">
+              <div className="absolute right-3 top-4 flex rounded-lg bg-white/80 backdrop-blur">
                 <button onClick={() => setQr(t)} aria-label={`QR code for table ${t.table_number}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><QrCode className="h-4 w-4" /></button>
                 <button onClick={() => setEdit(t)} aria-label={`Edit table ${t.table_number}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Pencil className="h-4 w-4" /></button>
               </div>
