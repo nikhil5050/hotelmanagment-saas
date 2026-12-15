@@ -101,6 +101,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--email", required=True, help="login email of the Hotel DK owner")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--images", action="store_true", help="also set photos on products that have none (never replaces an existing photo)")
     args = ap.parse_args()
     with SessionLocal() as db:
         user = db.scalar(select(User).where(User.email == args.email.lower().strip()))
@@ -124,11 +125,23 @@ def main() -> None:
             added += 1
             if not args.dry_run:
                 db.add(Product(restaurant_id=rid, category_id=cat.id, name=name, description=mr, price=Decimal(price)))
+        pics = 0
+        if args.images:
+            from app.scripts.dk_menu_images import IMAGES
+
+            def pic(name):
+                base = name.rsplit(" (", 1)[0] if name.endswith((f"({H})", f"({F})")) else name
+                return (IMAGES.get(name) or IMAGES.get(base) or (None,))[0]
+            for p in db.scalars(select(Product).where(Product.restaurant_id == rid, Product.image_url.is_(None))):
+                if url := pic(p.name):
+                    pics += 1
+                    if not args.dry_run:
+                        p.image_url = url
         if args.dry_run:
             db.rollback()
         else:
             db.commit()
-        print(f"{'Would add' if args.dry_run else 'Added'} {added} products, skipped {skipped} that already exist ({len(MENU)} categories).")
+        print(f"{'Would add' if args.dry_run else 'Added'} {added} products, skipped {skipped} that already exist ({len(MENU)} categories)." + (f" Photos {'would be ' if args.dry_run else ''}set on {pics} products." if args.images else ""))
 
 
 if __name__ == "__main__":
