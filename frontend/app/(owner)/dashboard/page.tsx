@@ -9,7 +9,8 @@ import { Card, CardBody, CardHeader, CardTitle, Empty, ErrorState, Skeleton, Sta
 import { api } from "@/lib/api";
 import { useMe } from "@/hooks/use-me";
 import { cn, fmtDateTime, money } from "@/lib/utils";
-import type { KitchenTicket } from "@/types";
+import { useSettings } from "@/hooks/use-settings";
+import type { KitchenTicket, OrderSummary, Page } from "@/types";
 
 const rangeLabel: Record<string, string> = { today: "today", yesterday: "yesterday", last_7_days: "in the last 7 days", last_30_days: "in the last 30 days", this_month: "this month", custom: "in this period" };
 const pay: Record<string, string> = { cash: "bg-emerald-500", upi: "bg-violet-500", card: "bg-sky-500" };
@@ -47,6 +48,8 @@ export default function Dashboard() {
   const kitchen = useQuery({ queryKey: ["kitchen", "tickets"], queryFn: () => api<KitchenTicket[]>("/kitchen/tickets"), refetchInterval: 10_000 });
   const d = q.data;
   const k = kitchen.data;
+  const { kitchenOn } = useSettings();
+  const parcels = useQuery({ queryKey: ["orders", "parcels"], queryFn: () => api<Page<OrderSummary>>("/orders", { params: { order_type: "parcel", active_only: true, page_size: 50 } }), refetchInterval: 10_000 });
   const occ = d?.table_occupancy;
   const total = Math.max(1, occ?.total ?? 0);
   const payTotal = (d?.payment_methods ?? []).reduce((s: number, p: any) => s + Number(p.total), 0) || 1;
@@ -70,8 +73,8 @@ export default function Dashboard() {
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Right now</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Live href="/tables" icon={Table2} label="Tables in use" n={occ ? occ.occupied + occ.bill_pending : undefined} sub={occ ? `${occ.available} free of ${occ.total}` : ""} tone="bg-amber-100 text-amber-700" />
-            <Live href="/kitchen" icon={ChefHat} label="Orders in kitchen" n={k?.filter((t) => t.stage !== "ready").length} sub={`${k?.filter((t) => t.stage === "new").length ?? 0} not started yet`} tone="bg-rose-100 text-rose-700" />
-            <Live href="/orders" icon={PackageCheck} label="Parcels open" n={k?.filter((t) => t.order_type === "parcel").length} sub={`${k?.filter((t) => t.order_type === "parcel" && t.stage === "ready").length ?? 0} ready for pickup`} tone="bg-violet-100 text-violet-700" />
+            {kitchenOn && <Live href="/kitchen" icon={ChefHat} label="Orders in kitchen" n={k?.filter((t) => t.stage !== "ready").length} sub={`${k?.filter((t) => t.stage === "new").length ?? 0} not started yet`} tone="bg-rose-100 text-rose-700" />}
+            <Live href="/orders" icon={PackageCheck} label="Parcels open" n={parcels.data?.total} sub={kitchenOn ? `${k?.filter((t) => t.order_type === "parcel" && t.stage === "ready").length ?? 0} ready for pickup` : "waiting for pickup"} tone="bg-violet-100 text-violet-700" />
             <Live href="/tables" icon={Receipt} label="Waiting for payment" n={occ?.bill_pending} sub="Bill requested" tone="bg-emerald-100 text-emerald-700" alert={!!occ?.bill_pending} />
           </div>
         </section>

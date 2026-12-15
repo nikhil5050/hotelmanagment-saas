@@ -44,6 +44,7 @@ class PublicMenu(BaseModel):
     logo_url: str | None
     currency: str
     table_number: str
+    kitchen_enabled: bool = True  # false => don't show kitchen progress to guests
     can_order: bool  # false when the subscription lapsed / restaurant suspended
     categories: list[PublicCategory]
     order: PublicOrder | None

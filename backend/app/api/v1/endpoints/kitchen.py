@@ -60,6 +60,8 @@ def _stage(items) -> str:
 @router.get("/tickets", response_model=list[KitchenTicket])
 def tickets(t: Tenant = Depends(get_tenant), db: Session = Depends(get_db)):
     """Open orders that still have food to prepare or hand over, oldest first."""
+    if not t.settings.kitchen_enabled:
+        return []
     orders = db.scalars(
         select(Order).where(Order.restaurant_id == t.id, Order.status.in_(ACTIVE_ORDER_STATUSES))
         .options(selectinload(Order.items), selectinload(Order.table)).order_by(Order.created_at)

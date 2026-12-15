@@ -47,6 +47,7 @@ class SettingsOut(ORM):
     receipt_footer: str | None
     show_logo_on_receipt: bool
     parcel_packing_charge: Decimal
+    kitchen_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -60,6 +61,7 @@ class SettingsUpdate(BaseModel):
     receipt_footer: str | None = Field(default=None, max_length=300)
     show_logo_on_receipt: bool | None = None
     parcel_packing_charge: Decimal | None = Field(default=None, ge=0, le=10000)
+    kitchen_enabled: bool | None = None
 
     @field_validator("timezone")
     @classmethod

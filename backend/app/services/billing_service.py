@@ -41,6 +41,18 @@ def _receipt_snapshot(t: Tenant) -> dict:
     }
 
 
+def _payment_split(data, grand_total: Decimal) -> list[tuple[str, Decimal]]:
+    """[(method, amount)] that must add up to the bill total exactly - no part-paid bills."""
+    if data.payments is None:
+        return [(data.payment_method.value, grand_total)]
+    split = [(p.method.value, p.amount.quantize(Decimal("0.01"))) for p in data.payments]
+    paid = sum((a for _, a in split), Decimal("0.00"))
+    if paid != grand_total:
+        diff = grand_total - paid
+        raise bad_request(f"Payments add up to {paid} but the bill total is {grand_total} ({'short by' if diff > 0 else 'over by'} {abs(diff)})", "payment_mismatch")
+    return split
+
+
 def finalize(db: Session, t: Tenant, data) -> tuple[Bill, bool]:
     """Returns (bill, created). Idempotent on (restaurant, idempotency_key).
 
@@ -61,6 +73,8 @@ def finalize(db: Session, t: Tenant, data) -> tuple[Bill, bool]:
         raise bad_request("Order is not open for billing", "order_closed")
 
     calc = compute(t, order, data.discount.type.value, data.discount.value)
+    payments = _payment_split(data, calc.grand_total)
+    methods = {m for m, _ in payments}
     r = db.scalar(select(Restaurant).where(Restaurant.id == t.id).with_for_update())
     bill = Bill(
         restaurant_id=t.id, order_id=order.id, bill_number=r.next_bill_no, idempotency_key=data.idempotency_key,
@@ -68,7 +82,7 @@ def finalize(db: Session, t: Tenant, data) -> tuple[Bill, bool]:
         subtotal=calc.subtotal, discount_type=data.discount.type.value, discount_value=data.discount.value,
         discount_amount=calc.discount_amount, taxable_amount=calc.taxable_amount, cgst=calc.cgst, sgst=calc.sgst,
         igst=calc.igst, total_tax=calc.total_tax, grand_total=calc.grand_total, gst_enabled=t.settings.gst_enabled,
-        tax_inclusive=t.settings.tax_inclusive, payment_method=data.payment_method.value, currency=t.settings.currency,
+        tax_inclusive=t.settings.tax_inclusive, payment_method=next(iter(methods)) if len(methods) == 1 else "split", currency=t.settings.currency,
         restaurant_snapshot=_receipt_snapshot(t), finalized_by=t.user.id,
     )
     r.next_bill_no += 1
@@ -78,12 +92,13 @@ def finalize(db: Session, t: Tenant, data) -> tuple[Bill, bool]:
             line_total=l.line_total, discount_amount=l.discount_amount, taxable_amount=l.taxable_amount,
             gst_rate=l.gst_rate, cgst=l.cgst, sgst=l.sgst, igst=l.igst, notes=l.notes,
         ))
-    bill.payments.append(Payment(restaurant_id=t.id, method=data.payment_method.value, amount=calc.grand_total))
+    for method, amount in payments:
+        bill.payments.append(Payment(restaurant_id=t.id, method=method, amount=amount))
     order.status = OrderStatus.completed.value
     order.closed_at = utcnow()
     db.add(bill)
     audit.log_action(db, "bill.finalized", actor_id=t.user.id, restaurant_id=t.id, entity_type="bill", entity_id=bill.id,
-                     details={"bill_number": bill.bill_number, "total": str(calc.grand_total), "method": data.payment_method.value})
+                     details={"bill_number": bill.bill_number, "total": str(calc.grand_total), "method": bill.payment_method, "payments": [{"method": m, "amount": str(a)} for m, a in payments]})
     try:
         db.flush()
     except IntegrityError:

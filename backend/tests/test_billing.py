@@ -155,3 +155,33 @@ def test_idempotency_key_reuse_for_other_order_rejected(client, owner_a):
 def test_invalid_payment_method(client, owner_a):
     _, _, _, o = setup_order(client, owner_a)
     assert fin(client, owner_a, o, method="bitcoin").status_code == 422
+
+
+def split(client, h, order, payments, key="split-key-0001"):
+    return client.post(f"{API}/bills/finalize", headers=h, json={"order_id": order["id"], "payments": payments, "idempotency_key": key})
+
+
+def test_split_payment_cash_and_upi(client, owner_a, db):
+    _, _, _, o = setup_order(client, owner_a)  # 2 x 100 = 200
+    r = split(client, owner_a, o, [{"method": "cash", "amount": "120"}, {"method": "upi", "amount": "80"}])
+    assert r.status_code == 201, r.text
+    b = r.json()
+    assert b["payment_method"] == "split"
+    assert {(p["method"], p["amount"]) for p in b["payments"]} == {("cash", "120.00"), ("upi", "80.00")}
+    rep = client.get(f"{API}/reports/daily", headers=owner_a).json()
+    assert rep["cash_sales"] == "120.00" and rep["upi_sales"] == "80.00" and rep["total_sales"] == "200.00"
+    assert client.get(f"{API}/bills?payment_method=upi", headers=owner_a).json()["total"] == 1
+    assert client.get(f"{API}/bills?payment_method=card", headers=owner_a).json()["total"] == 0
+
+
+def test_split_payment_must_match_total(client, owner_a):
+    _, _, _, o = setup_order(client, owner_a)
+    assert split(client, owner_a, o, [{"method": "cash", "amount": "100"}, {"method": "upi", "amount": "50"}]).status_code == 400
+    assert split(client, owner_a, o, [{"method": "cash", "amount": "150"}, {"method": "upi", "amount": "100"}]).status_code == 400
+    assert split(client, owner_a, o, [{"method": "cash", "amount": "100"}, {"method": "cash", "amount": "100"}]).status_code == 422
+
+
+def test_single_method_still_works(client, owner_a):
+    _, _, _, o = setup_order(client, owner_a)
+    b = fin(client, owner_a, o, method="card").json()
+    assert b["payment_method"] == "card" and b["payments"] == [{"method": "card", "amount": "200.00"}]

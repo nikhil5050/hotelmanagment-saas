@@ -64,6 +64,7 @@ def _snapshot_item(db: Session, t: Tenant, order: Order, item_in) -> None:
         order.items.append(OrderItem(
             restaurant_id=t.id, product_id=p.id, product_name=p.name, unit_price=p.price,
             gst_rate=rate, quantity=item_in.quantity, notes=item_in.notes,
+            kitchen_status="pending" if t.settings.kitchen_enabled else "served",  # no kitchen => nothing to prepare
         ))
 
 

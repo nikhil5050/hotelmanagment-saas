@@ -179,3 +179,18 @@ def test_parcel_token_and_packing_charge(client, owner_a):
 
     client.post(f"/api/v1/kitchen/orders/{c['id']}/status", json={"status": "ready"}, headers=h)
     assert client.get(f"/api/v1/orders/{c['id']}", headers=h).json()["kitchen_stage"] == "ready"
+
+
+def test_kitchen_can_be_switched_off(client, owner_a):
+    from tests.conftest import make_menu, make_table
+    _, p = make_menu(client, owner_a, "100", None)
+    t = make_table(client, owner_a)
+    body = lambda tid: {"table_id": tid, "items": [{"product_id": p["id"], "quantity": 1}]}
+    o = client.post(f"{API}/orders", headers=owner_a, json=body(t["id"])).json()
+    assert o["kitchen_stage"] == "new" and len(client.get(f"{API}/kitchen/tickets", headers=owner_a).json()) == 1
+    assert client.put(f"{API}/restaurant/settings", headers=owner_a, json={"kitchen_enabled": False}).json()["kitchen_enabled"] is False
+    assert client.get(f"{API}/kitchen/tickets", headers=owner_a).json() == []
+    assert client.get(f"{API}/orders/{o['id']}", headers=owner_a).json()["kitchen_stage"] == "done"  # old tickets cleared
+    t2 = make_table(client, owner_a, "T2")
+    o2 = client.post(f"{API}/orders", headers=owner_a, json=body(t2["id"])).json()
+    assert o2["kitchen_stage"] == "done" and client.get(f"{API}/kitchen/tickets", headers=owner_a).json() == []

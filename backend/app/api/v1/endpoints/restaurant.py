@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -6,6 +7,7 @@ from app.core.database import get_db
 from app.core.errors import bad_request
 from app.dependencies.auth import Tenant, get_tenant
 from app.schemas.restaurant import RestaurantOut, RestaurantUpdate, SettingsOut, SettingsUpdate
+from app.models import OrderItem
 from app.services import audit
 from app.utils import imagekit
 
@@ -48,6 +50,9 @@ def update_settings(data: SettingsUpdate, t: Tenant = Depends(get_tenant), db: S
     for k, v in values.items():
         if v is not None or k == "receipt_footer":
             setattr(t.settings, k, v)
+    if values.get("kitchen_enabled") is False:
+        # nothing will ever mark these served, so drop them from every screen
+        db.execute(update(OrderItem).where(OrderItem.restaurant_id == t.id, OrderItem.kitchen_status != "served").values(kitchen_status="served"))
     # Only affects NEW bills: finalized bills store their own tax snapshot.
     audit.log_action(db, "restaurant.settings_updated", actor_id=t.user.id, restaurant_id=t.id, entity_type="settings", entity_id=t.settings.id,
                      details={k: str(v) for k, v in values.items()})

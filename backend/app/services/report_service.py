@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import bad_request
-from app.models import Bill, BillItem, Order, RestaurantTable
+from app.models import Bill, BillItem, Order, Payment, RestaurantTable
 from app.models.enums import ACTIVE_ORDER_STATUSES, BillStatus
 from app.dependencies.auth import Tenant
 
@@ -71,17 +71,16 @@ def sales_report(db: Session, t: Tenant, start: date, end: date, top_n: int = 10
     s, e = utc_bounds(t.settings.timezone, start, end)
     base = (Bill.restaurant_id == t.id, Bill.created_at >= s, Bill.created_at < e)
 
-    rows = db.execute(select(Bill.created_at, Bill.grand_total, Bill.discount_amount, Bill.total_tax, Bill.payment_method, Bill.status).where(*base)).all()
+    rows = db.execute(select(Bill.created_at, Bill.grand_total, Bill.discount_amount, Bill.total_tax, Bill.status).where(*base)).all()
     total = discounts = tax = ZERO
     count = voided_count = 0
     voided_total = ZERO
-    methods: dict[str, dict] = {m: {"count": 0, "total": ZERO} for m in ("cash", "upi", "card")}
     by_day: dict[date, dict] = {}
     d = start
     while d <= end:
         by_day[d] = {"date": d.isoformat(), "bills": 0, "total": ZERO}
         d += timedelta(days=1)
-    for created, grand, disc, tx, method, status in rows:
+    for created, grand, disc, tx, status in rows:
         if status == BillStatus.voided.value:
             voided_count += 1
             voided_total += grand
@@ -90,12 +89,19 @@ def sales_report(db: Session, t: Tenant, start: date, end: date, top_n: int = 10
         total += grand
         discounts += disc
         tax += tx
-        methods[method]["count"] += 1
-        methods[method]["total"] += grand
         day = created.astimezone(tz).date()
         if day in by_day:
             by_day[day]["bills"] += 1
             by_day[day]["total"] += grand
+
+    # money per method comes from the Payment rows, so a bill paid half cash / half UPI counts in both
+    methods: dict[str, dict] = {m: {"count": 0, "total": ZERO} for m in ("cash", "upi", "card")}
+    for method, n, amount in db.execute(
+        select(Payment.method, func.count(func.distinct(Payment.bill_id)), func.sum(Payment.amount))
+        .join(Bill, Bill.id == Payment.bill_id).where(*base, Bill.status == BillStatus.final.value).group_by(Payment.method)
+    ).all():
+        if method in methods:
+            methods[method] = {"count": int(n), "total": Decimal(amount or 0)}
 
     top = db.execute(
         select(BillItem.product_name, func.sum(BillItem.quantity).label("qty"), func.sum(BillItem.line_total).label("revenue"))

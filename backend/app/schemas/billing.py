@@ -24,11 +24,32 @@ class BillPreviewIn(BaseModel):
     discount: DiscountIn = DiscountIn()
 
 
+class PaymentIn(BaseModel):
+    method: PaymentMethod
+    amount: Decimal = Field(gt=0, le=Decimal("9999999.99"), decimal_places=2)
+
+
+class PaymentOut(ORM):
+    method: str
+    amount: Money
+
+
 class BillFinalizeIn(BaseModel):
+    """Pay with ONE method (`payment_method`) or split the bill over several (`payments`, e.g. 500 cash + 300 UPI)."""
+
     order_id: uuid.UUID
     discount: DiscountIn = DiscountIn()
-    payment_method: PaymentMethod
+    payment_method: PaymentMethod | None = None
+    payments: list[PaymentIn] | None = Field(default=None, min_length=1, max_length=3)
     idempotency_key: str = Field(min_length=8, max_length=100)
+
+    @model_validator(mode="after")
+    def _one_way_to_pay(self):
+        if (self.payment_method is None) == (self.payments is None):
+            raise ValueError("Send either payment_method or payments")
+        if self.payments and len({p.method for p in self.payments}) != len(self.payments):
+            raise ValueError("Each payment method can be used only once")
+        return self
 
 
 class VoidIn(BaseModel):
@@ -98,4 +119,5 @@ class BillOut(BillSummary):
     void_reason: str | None
     voided_at: datetime | None
     items: list[BillItemOut]
+    payments: list[PaymentOut] = []
     timezone: str | None = None

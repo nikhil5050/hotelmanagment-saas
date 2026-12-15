@@ -1,6 +1,7 @@
 "use client";
 import { BarChart3, ChefHat, CreditCard, FolderTree, LayoutDashboard, Receipt, Settings, ShoppingBag, Soup, Table2 } from "lucide-react";
 import AppShell from "@/components/app-shell";
+import { useSettings } from "@/hooks/use-settings";
 
 const nav = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -16,5 +17,6 @@ const nav = [
 ];
 
 export default function OwnerLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell aud="owner" nav={nav} loginPath="/login" brand="TableTurn">{children}</AppShell>;
+  const { kitchenOn } = useSettings();
+  return <AppShell aud="owner" nav={kitchenOn ? nav : nav.filter((n) => n.href !== "/kitchen")} loginPath="/login" brand="TableTurn">{children}</AppShell>;
 }

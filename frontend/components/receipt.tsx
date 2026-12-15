@@ -34,7 +34,9 @@ export default function Receipt({ bill }: { bill: Bill }) {
       </>}
       <hr />
       <div className="row bold" style={{ fontSize: 15 }}><span>GRAND TOTAL</span><span>{m(bill.grand_total)}</span></div>
-      <div className="row"><span>Paid by</span><span style={{ textTransform: "uppercase" }}>{bill.payment_method}</span></div>
+      {bill.payments?.length > 1
+        ? <>{bill.payments.map((p) => <div className="row" key={p.method}><span style={{ textTransform: "uppercase" }}>Paid by {p.method}</span><span>{m(p.amount)}</span></div>)}</>
+        : <div className="row"><span>Paid by</span><span style={{ textTransform: "uppercase" }}>{bill.payment_method}</span></div>}
       {bill.gst_enabled && bill.tax_inclusive && <div style={{ fontSize: 10 }}>Prices inclusive of GST</div>}
       <hr />
       <div className="center">{r.footer || "Thank you! Visit again."}</div>

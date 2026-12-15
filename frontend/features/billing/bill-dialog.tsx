@@ -16,24 +16,32 @@ export default function BillDialog({ orderId, onClose }: { orderId: string; onCl
   const [dtype, setDtype] = useState<"none" | "amount" | "percent">("none");
   const [dval, setDval] = useState("");
   const [method, setMethod] = useState<(typeof METHODS)[number]>("cash");
+  const [split, setSplit] = useState(false); // pay part in one method, part in another
+  const [amts, setAmts] = useState<Record<string, string>>({ cash: "", upi: "", card: "" });
   const [key] = useState(newKey); // one idempotency key per dialog => double clicks / retries can't create two bills
   const [done, setDone] = useState<Bill | null>(null);
   const discount = { type: dtype, value: dtype === "none" ? "0" : dval || "0" };
 
   const pv = useQuery({ queryKey: ["bill-preview", orderId, dtype, dval], queryFn: () => api<BillPreview>("/bills/preview", { body: { order_id: orderId, discount } }), retry: false });
   const fin = useMutation({
-    mutationFn: () => api<Bill>("/bills/finalize", { body: { order_id: orderId, discount, payment_method: method, idempotency_key: key } }),
+    mutationFn: () => api<Bill>("/bills/finalize", { body: { order_id: orderId, discount, idempotency_key: key, ...(split ? { payments: parts.map(([m, a]) => ({ method: m, amount: a.toFixed(2) })) } : { payment_method: method }) } }),
     onSuccess: (b) => { setDone(b); qc.invalidateQueries(); toast.success(`Bill #${b.bill_number} saved`); },
     onError: (e: any) => toast.error(e.message),
   });
   const p = pv.data;
+  const cents = (v: string) => Math.round((Number(v) || 0) * 100);
+  const parts = METHODS.map((m) => [m, cents(amts[m]) / 100] as const).filter(([, a]) => a > 0);
+  const paid = METHODS.reduce((s, m) => s + cents(amts[m]), 0);
+  const remaining = p ? cents(p.grand_total) - paid : 0; // paise; must reach 0 to finalize
+  const fillRest = (m: string) => setAmts((a) => ({ ...a, [m]: ((cents(a[m]) + remaining) / 100).toFixed(2).replace(/\.00$/, "") }));
+  const payOk = !split || (p && remaining === 0 && parts.length > 0);
 
   if (done) return (
     <Modal open onClose={onClose} title="Bill finalized">
       <div className="flex flex-col items-center gap-3 py-4 text-center">
         <CheckCircle2 className="h-12 w-12 text-emerald-500" />
         <p className="text-lg font-semibold">Bill #{done.bill_number} — {money(done.grand_total)}</p>
-        <p className="text-sm text-slate-500">Paid by {done.payment_method.toUpperCase()} · Table {done.table_number} is now free</p>
+        <p className="text-sm text-slate-500">Paid by {done.payments?.length > 1 ? done.payments.map((x) => `${x.method.toUpperCase()} ${money(x.amount)}`).join(" + ") : done.payment_method.toUpperCase()} · Table {done.table_number} is now free</p>
         <div className="mt-2 flex gap-2"><Link href={`/print/bill/${done.id}?auto=1`} target="_blank"><Button size="lg"><Printer className="h-5 w-5" />Print bill</Button></Link><Button size="lg" variant="secondary" onClick={onClose}>Done</Button></div>
       </div>
     </Modal>
@@ -42,7 +50,7 @@ export default function BillDialog({ orderId, onClose }: { orderId: string; onCl
   return (
     <Modal open onClose={onClose} title={p ? `Bill — Table ${p.table_number}` : "Bill"} footer={<>
       <Button variant="secondary" onClick={onClose}>Back</Button>
-      <Button size="lg" loading={fin.isPending} disabled={!p || pv.isError} onClick={() => fin.mutate()}>Finalize · {p ? money(p.grand_total) : "…"}</Button></>}>
+      <Button size="lg" loading={fin.isPending} disabled={!p || pv.isError || !payOk} onClick={() => fin.mutate()}>Finalize · {p ? money(p.grand_total) : "…"}</Button></>}>
       {pv.isLoading ? <Skeleton className="h-48" /> : pv.isError && !p ? <ErrorState error={pv.error} retry={() => pv.refetch()} /> : p && (
         <div className="space-y-4">
           <ul className="divide-y divide-slate-100 text-sm">
@@ -62,10 +70,18 @@ export default function BillDialog({ orderId, onClose }: { orderId: string; onCl
             <div className="flex justify-between border-t border-slate-200 pt-2 text-lg font-bold"><dt>Total</dt><dd>{money(p.grand_total)}</dd></div>
             {p.gst_enabled && p.tax_inclusive && <p className="text-xs text-slate-500">Prices are tax-inclusive.</p>}
           </dl>
-          <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-2">
+          <div className="flex items-center justify-between"><span className="text-sm font-medium">Payment</span>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} />Split payment (e.g. part cash, part online)</label></div>
+          {!split ? <div role="radiogroup" aria-label="Payment method" className="grid grid-cols-3 gap-2">
             {METHODS.map((m) => <button key={m} role="radio" aria-checked={method === m} onClick={() => setMethod(m)} className={cn("h-12 rounded-lg border text-sm font-semibold uppercase", method === m ? "border-brand-600 bg-brand-50 text-brand-700" : "border-slate-300 hover:bg-slate-50")}>{m}</button>)}
-          </div>
-          <p className="text-xs text-slate-500">Payment method is only recorded — no payment is processed by this app.</p>
+          </div> : <div className="space-y-2 rounded-lg border border-slate-200 p-3">
+            {METHODS.map((m) => <div key={m} className="flex items-center gap-2"><span className="w-12 text-sm font-semibold uppercase">{m}</span>
+              <Input aria-label={`${m} amount`} type="number" min={0} step="0.01" placeholder="0" value={amts[m]} onChange={(e) => setAmts({ ...amts, [m]: e.target.value })} />
+              <Button type="button" size="sm" variant="secondary" disabled={remaining <= 0} onClick={() => fillRest(m)}>Rest</Button></div>)}
+            <div className={cn("flex justify-between border-t border-slate-200 pt-2 text-sm font-semibold tabular-nums", remaining === 0 ? "text-emerald-700" : "text-red-600")}>
+              <span>{remaining === 0 ? "Fully paid" : remaining > 0 ? "Still to collect" : "Over by"}</span><span>{remaining === 0 ? money(p.grand_total) : money((Math.abs(remaining) / 100).toFixed(2))}</span></div>
+          </div>}
+          <p className="text-xs text-slate-500">Payment methods are only recorded — no payment is processed by this app.</p>
         </div>
       )}
     </Modal>

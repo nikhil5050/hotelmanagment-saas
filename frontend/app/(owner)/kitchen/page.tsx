@@ -7,6 +7,8 @@ import { Button, Empty, ErrorState, PageHeader, Skeleton } from "@/components/ui
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/hooks/use-me";
+import { useSettings } from "@/hooks/use-settings";
+import Link from "next/link";
 import type { KitchenStatus, KitchenTicket } from "@/types";
 
 type Stage = KitchenTicket["stage"];
@@ -24,6 +26,12 @@ function age(iso: string, now: number) {
 }
 
 export default function Kitchen() {
+  const { kitchenOn, isLoading } = useSettings();
+  if (!isLoading && !kitchenOn) return <><PageHeader title="Kitchen" /><Empty title="Kitchen screen is turned off" hint="Enable it in Settings → Billing & receipts → “Use kitchen display screen”." /><p className="mt-3 text-center text-sm"><Link className="text-brand-700 underline" href="/settings">Open settings</Link></p></>;
+  return <KitchenBoard />;
+}
+
+function KitchenBoard() {
   const qc = useQueryClient();
   const me = useMe();
   const canWrite = me.data?.subscription_allows_write !== false;

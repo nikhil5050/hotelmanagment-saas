@@ -21,7 +21,7 @@ export default function Bills() {
           <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><Input aria-label="Search bills" className="pl-9" placeholder="Bill no., order no. or table" value={f.q} onChange={(e) => set("q", e.target.value)} /></div>
           <Input aria-label="From" type="date" className="w-40" value={f.from} onChange={(e) => set("from", e.target.value)} />
           <Input aria-label="To" type="date" className="w-40" value={f.to} onChange={(e) => set("to", e.target.value)} />
-          <Select aria-label="Payment" className="w-32" value={f.payment_method} onChange={(e) => set("payment_method", e.target.value)}><option value="">All pay</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option></Select>
+          <Select aria-label="Payment" className="w-32" value={f.payment_method} onChange={(e) => set("payment_method", e.target.value)}><option value="">All pay</option><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="split">Split</option></Select>
           <Select aria-label="Status" className="w-32" value={f.status} onChange={(e) => set("status", e.target.value)}><option value="">All</option><option value="final">Final</option><option value="voided">Voided</option></Select>
           <Select aria-label="Sort" className="w-36" value={f.sort} onChange={(e) => set("sort", e.target.value)}><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="highest">Highest total</option><option value="lowest">Lowest total</option></Select>
         </div>

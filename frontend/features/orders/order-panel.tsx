@@ -8,6 +8,7 @@ import { Button, Confirm, Empty, Input, Modal, Skeleton, StatusBadge } from "@/c
 import { api } from "@/lib/api";
 import { cn, money } from "@/lib/utils";
 import { useMe } from "@/hooks/use-me";
+import { useSettings } from "@/hooks/use-settings";
 import type { Category, Order, Page, Product, TableRow } from "@/types";
 
 type Draft = Record<string, { product: Product; quantity: number; notes: string }>;
@@ -26,6 +27,7 @@ const kitchenTone: Record<string, string> = { pending: "bg-slate-100 text-slate-
 export default function OrderPanel({ table, orderId: initialOrderId, onClose }: { table: TableRow | null; orderId?: string | null; onClose: () => void }) {
   const qc = useQueryClient();
   const me = useMe();
+  const { kitchenOn } = useSettings();
   const canWrite = me.data?.subscription_allows_write !== false;
   const [orderId, setOrderId] = useState<string | null>(table ? table.active_order_id : initialOrderId ?? null);
   const [cust, setCust] = useState({ name: "", phone: "" });
@@ -44,7 +46,7 @@ export default function OrderPanel({ table, orderId: initialOrderId, onClose }: 
   const err = (e: any) => toast.error(e.message);
   const payload = () => Object.values(draft).map((d) => ({ product_id: d.product.id, quantity: d.quantity, notes: d.notes || null }));
 
-  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: table ? { table_id: table.id, items: payload() } : { order_type: "parcel", customer_name: cust.name.trim() || null, customer_phone: cust.phone.trim() || null, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(o.token ? `Parcel ${o.token} sent to kitchen` : `Order #${o.order_number} started`); }, onError: err });
+  const create = useMutation({ mutationFn: () => api<Order>("/orders", { body: table ? { table_id: table.id, items: payload() } : { order_type: "parcel", customer_name: cust.name.trim() || null, customer_phone: cust.phone.trim() || null, items: payload() } }), onSuccess: (o) => { setOrderId(o.id); setDraft({}); setTab("order"); refresh(); toast.success(o.token ? `Parcel ${o.token}${kitchenOn ? " sent to kitchen" : " created"}` : `Order #${o.order_number} started`); }, onError: err });
   const add = useMutation({ mutationFn: () => api<Order>(`/orders/${orderId}/items`, { body: { items: payload() } }), onSuccess: () => { setDraft({}); refresh(); toast.success("Items added"); }, onError: err });
   const upd = useMutation({ mutationFn: (v: { id: string; quantity: number }) => api(`/orders/${orderId}/items/${v.id}`, { method: "PATCH", body: { quantity: v.quantity } }), onSuccess: refresh, onError: err });
   const rem = useMutation({ mutationFn: (id: string) => api(`/orders/${orderId}/items/${id}`, { method: "DELETE" }), onSuccess: refresh, onError: err });
@@ -131,7 +133,7 @@ export default function OrderPanel({ table, orderId: initialOrderId, onClose }: 
               {live.length > 0 && <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 text-sm">
                 {live.map((i) => <li key={i.id} className="flex items-center gap-2.5 p-2.5">
                   <Thumb src={i.product_id ? imageOf.get(i.product_id) : null} name={i.product_name} className="h-11 w-11 shrink-0 rounded-lg" />
-                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{i.product_name}</div><div className="text-xs text-slate-500">{money(i.unit_price)}{i.notes && ` · ${i.notes}`}</div><span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold", kitchenTone[i.kitchen_status])}>{kitchenLabel[i.kitchen_status]}</span></div>
+                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{i.product_name}</div><div className="text-xs text-slate-500">{money(i.unit_price)}{i.notes && ` · ${i.notes}`}</div>{kitchenOn && <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold", kitchenTone[i.kitchen_status])}>{kitchenLabel[i.kitchen_status]}</span>}</div>
                   {!closed && canWrite ? <div className="flex items-center"><Button size="icon" variant="ghost" aria-label="Decrease" disabled={i.quantity <= 1 || upd.isPending} onClick={() => upd.mutate({ id: i.id, quantity: i.quantity - 1 })}><Minus className="h-4 w-4" /></Button><b className="w-5 text-center tabular-nums">{i.quantity}</b><Button size="icon" variant="ghost" aria-label="Increase" disabled={upd.isPending} onClick={() => upd.mutate({ id: i.id, quantity: i.quantity + 1 })}><Plus className="h-4 w-4" /></Button><Button size="icon" variant="ghost" aria-label={`Remove ${i.product_name}`} disabled={live.length === 1} onClick={() => rem.mutate(i.id)}><Trash2 className="h-4 w-4 text-red-600" /></Button></div> : <b>×{i.quantity}</b>}
                   <span className="w-16 shrink-0 text-right font-medium tabular-nums">{money(i.line_total)}</span></li>)}
               </ul>}
@@ -158,7 +160,7 @@ export default function OrderPanel({ table, orderId: initialOrderId, onClose }: 
         </div>
       </Modal>
       {bill && orderId && <BillDialog orderId={orderId} onClose={() => { setBill(false); refresh(); onClose(); }} />}
-      <Confirm open={cancel} danger title="Cancel this order?" message="Any food still in the kitchen is dropped from the kitchen screen. This is recorded in the audit log." confirmLabel="Cancel order" loading={cancelOrder.isPending} onClose={() => setCancel(false)} onConfirm={() => cancelOrder.mutate()} />
+      <Confirm open={cancel} danger title="Cancel this order?" message={kitchenOn ? "Any food still in the kitchen is dropped from the kitchen screen. This is recorded in the audit log." : "This is recorded in the audit log."} confirmLabel="Cancel order" loading={cancelOrder.isPending} onClose={() => setCancel(false)} onConfirm={() => cancelOrder.mutate()} />
     </>
   );
 }

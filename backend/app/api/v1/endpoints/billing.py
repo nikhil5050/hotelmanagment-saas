@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.dependencies.auth import Tenant, client_ip, get_tenant, require_active_subscription
-from app.models import Bill
+from app.models import Bill, Payment
 from app.schemas.billing import BillFinalizeIn, BillLine, BillOut, BillPreviewIn, BillPreviewOut, BillSummary, VoidIn
 from app.schemas.common import Page
 from app.services import billing_service, report_service
@@ -60,7 +60,10 @@ def list_bills(
     if status:
         cond.append(Bill.status == status)
     if payment_method:
-        cond.append(Bill.payment_method == payment_method)
+        if payment_method == "split":
+            cond.append(Bill.payment_method == "split")
+        else:  # a split bill counts under every method it was partly paid with
+            cond.append(Bill.id.in_(select(Payment.bill_id).where(Payment.restaurant_id == t.id, Payment.method == payment_method)))
     if date_from or date_to:
         s, e = report_service.utc_bounds(t.settings.timezone, date_from or date_to, date_to or date_from)
         cond += [Bill.created_at >= s, Bill.created_at < e]

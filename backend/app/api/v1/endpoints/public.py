@@ -62,7 +62,7 @@ def view_menu(token: str, request: Request, db: Session = Depends(get_db)):
     order = order_service.active_order_for_table(db, t.id, table.id)
     return PublicMenu(
         restaurant_name=t.restaurant.name, logo_url=t.restaurant.logo_url, currency=t.settings.currency,
-        table_number=table.table_number, can_order=_can_order(t), categories=out, order=_public_order(order),
+        table_number=table.table_number, kitchen_enabled=t.settings.kitchen_enabled, can_order=_can_order(t), categories=out, order=_public_order(order),
     )
 
 

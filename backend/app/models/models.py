@@ -16,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -78,6 +79,8 @@ class RestaurantSettings(IdMixin, TimestampMixin, Base):
     receipt_footer: Mapped[str | None] = mapped_column(String(300), default="Thank you! Visit again.")
     show_logo_on_receipt: Mapped[bool] = mapped_column(Boolean, default=True)
     parcel_packing_charge: Mapped[Decimal] = mapped_column(Money, default=Decimal("0.00"), server_default="0")  # added to every parcel order
+    # false => no kitchen display: new items skip the kitchen workflow and the Kitchen screen is hidden
+    kitchen_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     restaurant: Mapped[Restaurant] = relationship(back_populates="settings")
 
 
@@ -243,7 +246,7 @@ class Bill(IdMixin, TimestampMixin, Base):
     grand_total: Mapped[Decimal] = mapped_column(Money)
     gst_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     tax_inclusive: Mapped[bool] = mapped_column(Boolean, default=False)
-    payment_method: Mapped[str] = mapped_column(String(10))
+    payment_method: Mapped[str] = mapped_column(String(10))  # cash | upi | card | split (several Payment rows)
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     # snapshot of restaurant details printed on the receipt
     restaurant_snapshot: Mapped[dict] = mapped_column(JSON)

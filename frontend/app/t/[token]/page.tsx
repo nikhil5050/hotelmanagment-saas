@@ -32,7 +32,7 @@ export default function GuestOrder() {
 
   const place = useMutation({
     mutationFn: () => api<PublicOrder>(`${base}/orders`, { auth: false, body: { customer_name: name.trim() || null, items: lines.map(([id, l]) => ({ product_id: id, quantity: l.qty, notes: l.notes.trim() || null })) } }),
-    onSuccess: () => { setCart({}); setCartOpen(false); qc.invalidateQueries({ queryKey: ["guest", token] }); toast.success("Order sent to the kitchen!"); },
+    onSuccess: () => { setCart({}); setCartOpen(false); qc.invalidateQueries({ queryKey: ["guest", token] }); toast.success(m?.kitchen_enabled === false ? "Order placed!" : "Order sent to the kitchen!"); },
     onError: (e: any) => { toast.error(e.message); qc.invalidateQueries({ queryKey: ["guest", token] }); },
   });
   const bill = useMutation({
@@ -66,7 +66,7 @@ export default function GuestOrder() {
         <section className="m-4 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm" aria-label="Your order">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-semibold text-slate-900"><ChefHat className="h-4 w-4 text-emerald-600" />Your order #{order.order_number}</div>
-            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">{order.status === "bill_pending" ? "Bill requested" : stageText[order.kitchen_stage]}</span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">{order.status === "bill_pending" ? "Bill requested" : m.kitchen_enabled ? stageText[order.kitchen_stage] : "Order placed"}</span>
           </div>
           <ul className="mt-3 divide-y divide-slate-100 text-sm">{order.items.map((i, k) => (
             <li key={k} className="flex justify-between gap-3 py-1.5"><span>{i.quantity} × {i.product_name}{i.notes && <span className="block text-xs text-slate-500">{i.notes}</span>}</span><span className="tabular-nums text-slate-700">{money(i.line_total, cur)}</span></li>))}</ul>
